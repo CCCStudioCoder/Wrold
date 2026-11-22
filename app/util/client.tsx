@@ -1,6 +1,6 @@
 'use client'
 
-import {ReactNode, useEffect, useMemo, useReducer, useState} from "react";
+import {ReactNode, useEffect, useReducer, useState} from "react";
 import {
     DEFAULT_TOOLBOX,
     DimensionProps,
@@ -10,14 +10,24 @@ import {
     ToolboxProvider
 } from "@/app/util/components";
 import {useRouter} from "next/navigation";
-import {Project, User} from "@/app/util/db";
+import {Project} from "@/app/util/db";
 import Link from "next/link";
 import {Editor} from "@/app/util/editor";
-
-const DEFAULT_REQUEST_INIT: RequestInit = {method: "GET"};
+import {ApiResponse} from "@/app/util/server";
 
 type Props<T> = {children: (value: T) => ReactNode};
 export type APIProvider<T> = (params: Props<T> & DimensionProps) => ReactNode;
+
+type Awaitable<T> = T | Promise<T>;
+type AwaitableArgs<Args extends unknown[]> = {
+    [K in keyof Args]: Awaitable<Args[K]>
+};
+
+function unwrap<T>(content: Awaitable<T>, then: (content: T) => void) {
+    if(content instanceof Promise) {
+        content.then(then);
+    } else then(content as T);
+}
 
 /**
  * WARNING <br/>
@@ -26,44 +36,37 @@ export type APIProvider<T> = (params: Props<T> & DimensionProps) => ReactNode;
  * - The request came to an error. <br/>
  * For both reasons checks are already done in `APIProvider`
  */
-export function useAPI<T = User>(
-    redirect: string = "/",
-    api: string = "users",
-    init: RequestInit = DEFAULT_REQUEST_INIT,
-    process: (res: any) => T = res => res
-): [APIProvider<T>, T|null, () => void] {
+export function useAPI<Return extends object, Args extends unknown[]>(
+    redirect: Awaitable<string> = "/",
+    api: (...args: Args) => Promise<ApiResponse<Return>>,
+    ...args: AwaitableArgs<Args>
+): [APIProvider<Return>, Return|null, () => void] {
     const [event, refresh] = useReducer(x => x+1, 0);
-    const [content, setContent] = useState<any>(null);
+    const [content, setContent] = useState<ApiResponse<Return>|null>(null);
     const router = useRouter();
 
     useEffect(() => {
-        const abortController = new AbortController();
-        fetch("/api/" + api, { ...init, signal: abortController.signal })
-            .then(response => response.json())
-            .then(json => setContent(json));
-
-        return () => abortController.abort("Aborted api fetch");
-    }, [event, api, init]);
+        unwrap(args as Args, res => api(...res).then(res => setContent(res)));
+    }, [event]);
 
     const Error = () => {
         useEffect(() => {
-            if(content.redirect) {
+            if(content && "error" in content) {
                 router.replace("/auth/login?url=" + redirect);
-                router.refresh();
             }
         }, []);
-        return <p className="text-red-600">{content.error}</p>
+        return <p className="text-red-600">{content && "error" in content ? content.error : ""}</p>
     };
 
-    function Provider<T>({ children, width, height }: Props<T> & DimensionProps): ReactNode {
+    function Provider({ children, width, height }: Props<Return> & DimensionProps): ReactNode {
         return content
-            ? ( content.error
+            ? ( "error" in content
                 ? <Error />
                 : children(content))
             : <Loading width={width} height={height} />;
     }
 
-    const result: T|null = useMemo(() => content && process(content), [content, process]);
+    const result: Return|null = content && "error" in content ? null : content;
 
     return [Provider, result, refresh];
 }
@@ -73,8 +76,8 @@ type EditorCapsuleProps = {
     project: Project;
     id: string;
     locale: string;
-    source: string;
-    target: string;
+    source?: string[] | string;
+    target?: string[] | string;
     readonly: boolean;
 };
 
@@ -82,6 +85,7 @@ export function EditorCapsule(
     { path, project, id, locale, target, source, readonly }: EditorCapsuleProps
 ) {
     const [toolbox, setToolbox] = useState(() => DEFAULT_TOOLBOX());
+
 
     const ContentList = () => {
         if(!path) {
@@ -96,6 +100,10 @@ export function EditorCapsule(
             return (<ul>{source.map((item, i) => (
                 <Link key={i} href={`/projects/${id}/${locale}/${(path ?? []).join("/")}/${item}`}>{item}</Link>
             ))}</ul>);
+        }
+
+        if (typeof source !== "string" || (target !== undefined && typeof target !== "string")) {
+            return <p>Translation content is unavailable.</p>;
         }
 
         return readonly

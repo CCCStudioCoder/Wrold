@@ -1,9 +1,10 @@
 'use client'
 
 import Link from "next/link";
-import {Project, User} from "@/app/util/db";
+import {Project} from "@/app/util/db";
 import {hasPermissions} from "@/app/util/projects";
-import {createContext, ReactNode, useContext, useEffect, useState} from "react";
+import {createContext, Fragment, ReactNode, useContext, useEffect, useState} from "react";
+import {CurrentUser, getCurrentUser} from "@/app/util/server";
 
 export type DimensionProps = {width: number, height: number};
 
@@ -33,21 +34,22 @@ export const ToolboxModifier = createContext<
 >(() => {});
 
 export function EditorToolbox({ project, path }: ToolboxProps) {
-    const [user, setUser] = useState<User | null>(null);
+    const [user, setUser] = useState<CurrentUser | null>(null);
     const perms = user !== null && hasPermissions(user.id, project);
 
     const buttons = useContext(ToolboxProvider);
 
     useEffect(() => {
-        fetch("/api/user_data", {
-            method: "GET",
-        })  .then(res => res.json())
-            .then(data => setUser(data));
+        getCurrentUser().then(data => {
+            if (!("error" in data)) setUser(data);
+        });
     }, []);
 
     return (
         <div>
-            {buttons({ project, path, perms }).map(el => el as ReactNode)}
+            {buttons({ project, path, perms }).map((element, i) => (
+                <Fragment key={i}>{element}</Fragment>
+            ))}
         </div>
     );
 }

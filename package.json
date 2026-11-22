@@ -14,7 +14,7 @@
     "@react-buddy/ide-toolbox-next": "^2.5.0",
     "argon2": "^0.45.1",
     "drizzle-orm": "^1.0.0-rc.5",
-    "next": "16.4.2",
+    "next": "^16.4.6",
     "octokit": "^5.0.5",
     "react": "19.3.0",
     "react-dom": "19.3.0",

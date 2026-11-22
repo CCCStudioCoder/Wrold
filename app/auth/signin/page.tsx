@@ -4,6 +4,7 @@ import {useEffect, useRef, useState} from "react";
 import {AwaitingRedirect} from "@/app/auth/login/page";
 import {useRouter} from "next/navigation";
 import Link from "next/link";
+import {createUser} from "@/app/util/server";
 
 export default function Signing({ searchParams }: AwaitingRedirect) {
     const userRef = useRef<HTMLInputElement>(null);
@@ -59,18 +60,12 @@ export default function Signing({ searchParams }: AwaitingRedirect) {
             return;
         }
 
-        const request = await (await fetch("/api/auth/create_user", {
-            method: "POST",
-            body: JSON.stringify({
-                username: user,
-                password: pw,
-            })
-        })).json();
+        const request = await createUser({username: user, password: pw});
 
-        if(request.error) {
+        if("error" in request) {
             setStatusInfo(request.error);
         } else {
-            router.replace(redirect);
+            router.replace(request.redirect || redirect);
             router.refresh();
         }
     }

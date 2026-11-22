@@ -1,8 +1,9 @@
 import {Suspense} from "react";
-import {DEFAULT_TOOLBOX, EditorToolbox, Loading, ToolboxProvider} from "@/app/util/components";
-import {languageText} from "@/app/util/editor";
+import {EditorToolbox, Loading} from "@/app/util/components";
+import {languageText} from "@/app/util/i18n";
 import {Metadata} from "next";
 import {fromUser, projectMetadata} from "@/app/util/server";
+import NotFound from "@/app/not-found";
 
 type ProjectSlug = {project: string};
 export type SearchParams<T = {}> = {
@@ -15,28 +16,29 @@ export async function generateMetadata(slug: SearchParams): Promise<Metadata> {
 
 export default function ProjectPage(slug: SearchParams) {
     return (
-        <main>
+        <div>
             <Suspense fallback={<Loading width={500} height={500} />}>
                 <Content />
             </Suspense>
-        </main>
+        </div>
     );
 
     async function Content() {
-        const { project: id } = await slug.params;
+        const { project: strId } = await slug.params;
+        const id = Number(strId);
+
+        if(Number.isNaN(id)) return <NotFound />;
 
         const req = await fromUser(Number(id));
-        if(req == "failed") return <main></main>;
+        if("error" in req) return <div>Error</div>;
 
-        const [project] = req;
+        const project = req;
 
         return (
-            <main>
+            <div>
                 <div>
                     <p>{project.name}</p>
-                    <ToolboxProvider value={DEFAULT_TOOLBOX()}>
-                        <EditorToolbox project={project} />
-                    </ToolboxProvider>
+                    <EditorToolbox project={project} />
                 </div>
                 <ul>
                     {project.locale.map((loc, i) => (
@@ -44,7 +46,7 @@ export default function ProjectPage(slug: SearchParams) {
                     ))}
                     <li key={0}>{languageText(project.defaultLanguage)} (source)</li>
                 </ul>
-            </main>
+            </div>
         );
     }
 }

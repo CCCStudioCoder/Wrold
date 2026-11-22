@@ -5,6 +5,7 @@ import {Loading} from "@/app/util/components";
 import {useRouter} from "next/navigation";
 import {GITHUB_APP_REDIRECT} from "@/app/util/misc";
 import {AppRouterInstance} from "next/dist/shared/lib/app-router-context.shared-runtime";
+import {createProject, getGitHubRepos} from "@/app/util/server";
 
 export default function NewProject() {
     const nameRef = useRef<HTMLInputElement>(null);
@@ -44,19 +45,16 @@ export default function NewProject() {
         const defaultLanguage = languageRef.current!.value;
         const isPrivate = privateRef.current!.checked;
 
-        const { error } = await fetch("/api/projects", {
-            method: "PUT",
-            body: JSON.stringify({
-                name,
-                targetOwner: parts[0],
-                targetRepo: parts[1],
-                isPublic: !isPrivate,
-                defaultLanguage,
-            }),
-        }).then(res => res.json());
+        const result = await createProject({
+            name,
+            targetOwner: parts[0],
+            targetRepo: parts[1],
+            isPublic: !isPrivate,
+            defaultLanguage,
+        });
 
-        if(error) {
-            setStatusInfo(error);
+        if(typeof result !== "number") {
+            setStatusInfo(result.error);
         } else {
             router.replace("/projects/" + name);
             router.refresh();
@@ -72,14 +70,11 @@ function RepositoryDropdown({selectedRepo, setSelectedRepo, router}: {
     const [repos, setRepos] = useState<string[]>([]);
 
     useEffect(() => {
-        fetch("/api/github/get_repos")
-            .then(res => res.json())
-            .then(data => {
-                if(data.repos) setRepos(data.repos);
-                else {
+        getGitHubRepos().then(data => {
+                if("error" in data) {
                     router.replace(GITHUB_APP_REDIRECT);
                     router.refresh();
-                }
+                } else setRepos(data.repos);
             });
     }, []);
 

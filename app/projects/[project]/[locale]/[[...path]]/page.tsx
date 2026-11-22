@@ -1,10 +1,10 @@
 import {SearchParams} from "@/app/projects/[project]/page";
 import {Suspense} from "react";
 import {Loading} from "@/app/util/components";
-import {Project} from "@/app/util/db";
 import {Metadata} from "next";
 import {projectMetadata} from "@/app/util/server";
 import {EditorCapsule} from "@/app/util/client";
+import {getGitHubContent, getProjectForRead} from "@/app/util/server";
 
 type PathAndLocaleSlug = {locale: string, path?: string[]};
 
@@ -24,29 +24,23 @@ export default function EditorPage(slug: SearchParams<PathAndLocaleSlug>) {
     async function Content() {
         const { project: id, locale, path } = await slug.params;
 
-        const project: Project = await fetch("/api/projects", {
-            method: "POST",
-            body: JSON.stringify({id})
-        }).then(res => res.json());
+        const projectResult = await getProjectForRead(Number(id));
+        if ("error" in projectResult) return <p>{projectResult.error}</p>;
 
-        const { readonly, source, target } = path ?
-            await fetch("/api/github/content", {
-                method: "POST",
-                body: JSON.stringify({
-                    project: id,
-                    path, locale
-                })
-        }).then(res => res.json()) : {};
+        const contentResult = path
+            ? await getGitHubContent({project: Number(id), path: path[0], locale})
+            : undefined;
+        if (contentResult && "error" in contentResult) return <p>{contentResult.error}</p>;
 
         return (
             <EditorCapsule
                 path={path}
-                project={project}
+                project={projectResult}
                 id={id}
                 locale={locale}
-                source={source}
-                target={target}
-                readonly={readonly}
+                source={contentResult?.source}
+                target={contentResult?.target}
+                readonly={contentResult?.readonly ?? false}
             />
         );
     }

@@ -3,6 +3,7 @@
 import {useEffect, useRef, useState} from "react";
 import {useRouter} from "next/navigation";
 import Link from "next/link";
+import {checkAuth} from "@/app/util/server";
 
 export type AwaitingRedirect = {
     searchParams: Promise<{
@@ -55,15 +56,9 @@ export default function Login({searchParams}: AwaitingRedirect) {
         const user = userRef.current!.value;
         const pw = passwordRef.current!.value;
 
-        const request = await (await fetch("/api/auth/check_auth", {
-            method: "POST",
-            body: JSON.stringify({
-                user: user,
-                password: pw,
-            })
-        })).json();
+        const request = await checkAuth({user, password: pw});
 
-        if(request.error) {
+        if("error" in request) {
             setStatusInfo(request.error);
         } else {
             router.replace(redirect);

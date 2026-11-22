@@ -17,17 +17,19 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className="h-full antialiased"
     >
-      <body className="min-h-full" suppressHydrationWarning>
-        <nav className="fixed">
-            <Link href="/">Wrold</Link>
-            <ul>
-                <Link href="/docs">Docs</Link>
-                <Suspense fallback={<Loading height={500} width={500} />}>
-                    <DashboardOrLogin />
-                </Suspense>
-            </ul>
+      <body className="min-h-full">
+        <nav className="block fixed inset-x-0 top-0 z-50 h-auto p-2 bg-emph-bg border-b border-primary/20 shadow-sm">
+            <div className="flex items-center justify-between">
+                <Link href="/" className="block font-bold text-primary">Wrold</Link>
+                <ul className="flex items-center gap-1 navbox">
+                    <li><Link href="/docs">Docs</Link></li>
+                    <Suspense fallback={<li><Loading height={24} width={24} /></li>}>
+                        <DashboardOrLogin />
+                    </Suspense>
+                </ul>
+            </div>
         </nav>
-        <div>{children}</div>
+        <main>{children}</main>
       </body>
     </html>
   );
@@ -36,11 +38,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     const [_, sessionValid] = await validateSession();
 
     return sessionValid
-      ? <Link href="dashboard" className="button-strong">Dashboard</Link>
+      ? <li><Link href="/dashboard" className="button-strong">Dashboard</Link></li>
       : (
           <>
-            <Link href="auth/login" className="button-weak">Login</Link>
-            <Link href="auth/signin" className="button-strong">Sign in</Link>
+            <li><Link href="/auth/login" className="button-weak">Login</Link></li>
+            <li><Link href="/auth/signin" className="button-strong">Sign in</Link></li>
           </>
         )
   }

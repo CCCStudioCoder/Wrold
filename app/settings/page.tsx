@@ -4,6 +4,7 @@ import {useEffect, useRef, useState} from "react";
 import {useRouter} from "next/navigation";
 import {useAPI} from "@/app/util/client";
 import {GITHUB_APP_REDIRECT} from "@/app/util/misc";
+import {deleteUser, getCurrentUser, updateSession, updateUser} from "@/app/util/server";
 
 export default function Settings() {
     const userRef = useRef<HTMLInputElement>(null);
@@ -16,7 +17,7 @@ export default function Settings() {
     const [statusInfo, setStatusInfo] = useState("");
     const [deletePopup, setDeletePopup] = useState(false);
 
-    const [UserProvider, user] = useAPI("/settings");
+    const [UserProvider, user] = useAPI("/settings", getCurrentUser);
 
     useEffect(() => {
         if(user) document.title = user.pseudo + "'s settings";
@@ -61,45 +62,34 @@ export default function Settings() {
     );
 
     async function updateSettings() {
-        const { error } = await fetch("/api/user_data", {
-            method: "PATCH",
-            body: JSON.stringify({
-                name: userRef.current!.value,
-                oldPassword: oldPwRef.current!.value,
-                newPassword: oldPwRef.current!.value,
-            })
-        }).then(res => res.json());
+        const result = await updateUser({
+            pseudo: userRef.current!.value,
+            oldPassword: oldPwRef.current!.value || undefined,
+            newPassword: newPwRef.current!.value || undefined,
+        });
 
-        if (error) {
-            setStatusInfo("Error: " + error);
+        if ("error" in result) {
+            setStatusInfo("Error: " + result.error);
         } else {
             setStatusInfo("Settings successfully updated!");
         }
     }
 
     async function session(recreate: boolean) {
-        const { error } = await fetch("/api/auth/delete_session", {
-            method: "DELETE",
-            body: JSON.stringify({recreate})
-        }).then(res => res.json());
+        const result = await updateSession(recreate);
 
-        if (error) {
-            setStatusInfo("Error: " + error);
+        if ("error" in result) {
+            setStatusInfo("Error: " + result.error);
         } else {
             router.refresh();
         }
     }
 
     async function deleteAccount() {
-        const { error } = await fetch("/api/user_data", {
-            method: "DELETE",
-            body: JSON.stringify({
-                password: cfPwRef.current!.value,
-            })
-        }).then(res => res.json());
+        const result = await deleteUser({password: cfPwRef.current!.value});
 
-        if(error) {
-            setStatusInfo("Error: " + error);
+        if("error" in result) {
+            setStatusInfo("Error: " + result.error);
             setDeletePopup(false);
         } else {
             router.replace("/");

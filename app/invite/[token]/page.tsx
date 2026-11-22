@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {Suspense} from "react";
 import {Loading} from "@/app/util/components";
+import {joinInviteToken} from "@/app/util/server";
 
 type Props = {
     params: Promise<{ token: string }>;
@@ -24,20 +25,15 @@ export default function Invite({ params, searchParams }: Props) {
         const { token } = await params;
         const { name, inviter } = await searchParams;
 
-        const { project, error } = await fetch("/api/invite_tokens", {
-            method: "POST",
-            body: JSON.stringify({
-                token
-            }),
-        }).then(res => res.json());
+        const result = await joinInviteToken(token);
 
-        return project ? (
+        return !("error" in result) ? (
             <>
                 <p>{inviter || "Someone"} invited you{name ? ` to become part of ${name}.` : "."}</p>
-                <Link href={"/projects/" + project}>Accept</Link>
+                <Link href={"/projects/" + result.project}>Accept</Link>
             </>
         ) : (
-            <p>An error occurred: {error}</p>
+            <p>An error occurred: {result.error}</p>
         );
     }
 }
