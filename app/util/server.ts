@@ -5,12 +5,12 @@ import {Project, User} from "@/app/util/db";
 import {SearchParams} from "@/app/projects/[project]/page";
 import {validateSession} from "@/app/util/session";
 import {
-    getProject,
     hasPermissions,
     Role,
     roleColumn,
-    roleIn
-} from "@/app/util/projects";
+    roleIn,
+    GITHUB_APP_REDIRECT, ROLES
+} from "@/app/util/shared";
 import {db} from "@/app/db";
 import {inviteTokenTable, projectTable, userTable} from "@/app/db/schema";
 import {and, eq, inArray, or, sql} from "drizzle-orm";
@@ -18,7 +18,26 @@ import {cookies, headers} from "next/headers";
 import {hash, verify} from "argon2";
 import github, {createBranchIfNotExists, resourceJSON} from "@/app/util/github";
 import {checkExpire, createSession} from "@/app/util/session";
-import {GITHUB_APP_REDIRECT} from "@/app/util/misc";
+
+export async function getProject(id: number, user?: number, permissionsNeeded: Role = Role.ADMIN): Promise<ApiResponse<Project>> {
+    const projectSearch = await db.select()
+        .from(projectTable)
+        .where(eq(projectTable.id, id))
+        .limit(1);
+    if(projectSearch.length === 0) {
+        return { error: "Project not found" };
+    }
+
+    if(!projectSearch[0].isPublic) {
+        if(!user) return { error: "Private project" };
+        const role = roleIn(user, projectSearch[0]);
+        if(ROLES.indexOf(role) >= ROLES.indexOf(permissionsNeeded)) {
+            return { error: "Unauthorized" };
+        }
+    }
+
+    return projectSearch[0];
+}
 
 export async function projectMetadata({ params }: SearchParams): Promise<Metadata> {
     const id = await params.then(p => Number(p.project));
@@ -65,7 +84,7 @@ export async function fromUser(id: number): Promise<ApiResponse<Project>> {
         if(!sessionValid) { console.log("Invalid session"); return {error: "Invalid session"}; }
 
         const project = await getProject(id, user!.id, Role.NONE);
-        if(project instanceof Response) { console.error(JSON.stringify(await project.json())); return {error: "Project not found"}; }
+        if("error" in project) return {error: "Project not found"};
 
         return project;
     } catch(e) {
@@ -80,7 +99,7 @@ export type ApiResponse<T> = {
 
 type EmptyApiResponse = ApiResponse<Record<string, never>>;
 export type CurrentUser = Pick<User, "id" | "pseudo" | "projects" | "githubAccount">;
-type PublicUser = Pick<User, "pseudo" | "githubAccount"> & {info: string; projects: Project[]};
+type PublicUser = Pick<User, "pseudo" | "githubAccount" | "githubAppId"> & {info: string; projects: Project[]};
 
 function apiError(error: unknown): {error: string} {
     return {error: "Database or internal error: " + error};
@@ -126,6 +145,7 @@ export async function getPublicUser(id: number): Promise<ApiResponse<PublicUser>
             info: "User not authenticated, giving only base information.",
             pseudo: user.pseudo,
             githubAccount: user.githubAccount,
+            githubAppId: user.githubAppId,
             projects,
         };
     } catch (error) {
@@ -203,8 +223,50 @@ export async function getProjectForRead(id: number): Promise<ApiResponse<Project
     try {
         const currentUser = await sessionUser();
         if ("error" in currentUser) return currentUser;
+
         const project = await getProject(id, currentUser.id, Role.NONE);
-        return project instanceof Response ? responseError(project) : project;
+        return "error" in project ? project : project;
+    } catch (error) {
+        return apiError(error);
+    }
+}
+
+export type ProjectMember = {
+    id: number;
+    pseudo: string;
+    githubAccount: string | null;
+    role: Role;
+};
+
+export async function getProjectMembers(projectId: number): Promise<ApiResponse<{
+    members: ProjectMember[];
+    canManage: boolean;
+}>> {
+    try {
+        const currentUser = await sessionUser();
+        if ("error" in currentUser) return currentUser;
+
+        const project = await getProject(projectId, currentUser.id, Role.NONE);
+        if ("error" in project) return project;
+
+        const members = [
+            {id: project.owner, role: Role.OWNER},
+            ...project.admins.map(id => ({id, role: Role.ADMIN})),
+            ...project.contributors.map(id => ({id, role: Role.CONTRIBUTOR})),
+        ];
+        const uniqueMembers = [...new Map(members.map(member => [member.id, member])).values()];
+        const users = await db.select({
+            id: userTable.id,
+            pseudo: userTable.pseudo,
+            githubAccount: userTable.githubAccount,
+        }).from(userTable).where(inArray(userTable.id, uniqueMembers.map(member => member.id)));
+        const usersById = new Map(users.map(user => [user.id, user]));
+
+        const projectMembers = uniqueMembers.flatMap(member => {
+            const user = usersById.get(member.id);
+            return user ? [{...user, role: member.role}] : [];
+        });
+        return {members: projectMembers, canManage: hasPermissions(currentUser.id, project)};
     } catch (error) {
         return apiError(error);
     }
@@ -253,20 +315,32 @@ export async function updateProject(input: {
     isPublic?: boolean;
     defaultLanguage?: string;
     translationBranch?: string;
+    draftBranch?: string | null;
+    locales?: string[];
     renameBranch?: boolean;
 }): Promise<EmptyApiResponse> {
     try {
         const currentUser = await sessionUser();
         if ("error" in currentUser) return currentUser;
         const project = await getProject(input.id, currentUser.id, Role.ADMIN);
-        if (project instanceof Response) return responseError(project);
+        if ("error" in project) return project;
+        const translationBranch = input.translationBranch || project.translationBranch;
+        const draftBranch = input.draftBranch === undefined ? project.draftBranch : input.draftBranch;
+        if (draftBranch && translationBranch === draftBranch) {
+            return {error: "The draft branch must be different from the translation branch."};
+        }
 
         const update: Partial<Project> = {};
         if (input.name) update.name = input.name;
-        if (input.desc) update.description = input.desc;
+        if (input.desc !== undefined) update.description = input.desc || null;
         if (input.ghRepo) update.targetRepo = input.ghRepo;
         if (input.isPublic !== undefined) update.isPublic = input.isPublic;
         if (input.defaultLanguage) update.defaultLanguage = input.defaultLanguage;
+        if (input.locales) {
+            update.locales = [...new Set(input.locales.map(locale => locale.trim()).filter(Boolean))]
+                .filter(locale => locale.toLowerCase() !== (input.defaultLanguage ?? project.defaultLanguage).toLowerCase());
+        }
+        if (input.draftBranch !== undefined) update.draftBranch = input.draftBranch || null;
         if (input.translationBranch) {
             if (!currentUser.githubAppId) {
                 return {error: "Cannot change default translation branch if the GitHub App is not configured"};
@@ -334,17 +408,31 @@ export async function joinInviteToken(token: string): Promise<ApiResponse<{proje
         const [invite] = await db.select().from(inviteTokenTable).where(eq(inviteTokenTable.name, token)).limit(1);
         if (!invite) return {error: "Token not found"};
 
+        if(invite.expireDate < Date.now()) {
+            await db.delete(inviteTokenTable).where(eq(inviteTokenTable.id, invite.id));
+            return { error: "Token expired" };
+        }
+
         const [project] = await db.update(projectTable).set({
             [invite.admin ? "admins" : "contributors"]: sql`array_append(${invite.admin ? projectTable.admins : projectTable.contributors}, ${currentUser.id})`
         }).where(eq(projectTable.id, invite.linksTo)).returning({id: projectTable.id});
         if (!project) return {error: "No project found."};
 
-        await db.update(inviteTokenTable).set({
-            leftUses: sql`${inviteTokenTable.leftUses} - 1`,
-        }).where(eq(inviteTokenTable.id, invite.id));
-        await db.update(userTable).set({
-            projects: sql`array_append(${userTable.projects}, ${invite.linksTo})`
-        }).where(eq(userTable.id, currentUser.id));
+        if(!currentUser.projects.includes(project.id)) {
+            const lefts = invite.leftUses - 1;
+
+            if(lefts == 0) {
+                await db.delete(inviteTokenTable).where(eq(inviteTokenTable.id, invite.id));
+            } else {
+                await db.update(inviteTokenTable).set({
+                    leftUses: lefts,
+                }).where(eq(inviteTokenTable.id, invite.id));
+            }
+            await db.update(userTable).set({
+                projects: sql`array_append(${userTable.projects}, ${invite.linksTo})`
+            }).where(eq(userTable.id, currentUser.id));
+        }
+
         return {project: project.id};
     } catch (error) {
         return apiError(error);
@@ -370,6 +458,28 @@ export async function createInviteToken(input: {
 
         await db.insert(inviteTokenTable).values(input);
         return {};
+    } catch (error) {
+        return apiError(error);
+    }
+}
+
+export async function getProjectInviteTokens(projectId: number): Promise<ApiResponse<Array<
+    Pick<typeof inviteTokenTable.$inferSelect, "id" | "name" | "admin" | "expireDate" | "leftUses">
+>>> {
+    try {
+        const currentUser = await sessionUser();
+        if ("error" in currentUser) return currentUser;
+        const [project] = await db.select().from(projectTable).where(eq(projectTable.id, projectId)).limit(1);
+        if (!project) return {error: "No project found."};
+        if (!hasPermissions(currentUser.id, project)) return {error: "You do not have permission to manage this project"};
+
+        return await db.select({
+            id: inviteTokenTable.id,
+            name: inviteTokenTable.name,
+            admin: inviteTokenTable.admin,
+            expireDate: inviteTokenTable.expireDate,
+            leftUses: inviteTokenTable.leftUses,
+        }).from(inviteTokenTable).where(eq(inviteTokenTable.linksTo, projectId));
     } catch (error) {
         return apiError(error);
     }
@@ -426,6 +536,7 @@ export async function deleteInviteToken(id: number, projectId: number): Promise<
 export async function getGitHubContent(input: {
     project: number;
     path: string;
+    subpath?: string;
     locale?: string;
 }): Promise<ApiResponse<{readonly: boolean; source: string[] | string; target?: string[] | string}>> {
     try {
@@ -443,23 +554,30 @@ export async function getGitHubContent(input: {
         const sourcePath = project.translationSources[translationIndex];
         const targetPath = project.translationTargets[translationIndex];
         const isSource = input.locale === project.defaultLanguage || !input.locale;
-        const octokit = await github.getInstallationOctokit(project.isPublic ? currentUser.id : project.owner);
+
+        const ownerUser = await getPublicUser(project.owner);
+        if("error" in ownerUser) return ownerUser;
+        if(!ownerUser.githubAppId) return { error: "The project's owner hasn't any GitHub app id." };
+
+        const octokit = await github.getInstallationOctokit(ownerUser.githubAppId);
+        const sourceRoute = [sourcePath, input.subpath].filter(Boolean).join("/").replace(/\/+$/, "");
         const {data: srcContent} = await octokit.rest.repos.getContent({
-            owner: project.targetOwner, repo: project.targetRepo, path: sourcePath,
+            owner: project.targetOwner, repo: project.targetRepo, path: sourceRoute,
         });
         const source = resourceJSON(srcContent);
         if (source instanceof Response) return responseError(source);
 
         let target: string[] | string | undefined;
         if (!isSource) {
+            const targetRoute = [targetPath, input.locale, input.subpath].filter(Boolean).join("/").replace(/\/+$/, "");
             const {data: targetContent} = await octokit.rest.repos.getContent({
-                owner: project.targetOwner, repo: project.targetRepo, path: targetPath,
+                owner: project.targetOwner, repo: project.targetRepo, path: targetRoute,
             });
             const targetResult = resourceJSON(targetContent);
             if (targetResult instanceof Response) return responseError(targetResult);
             target = targetResult;
         }
-        return {readonly: canManage, source, target};
+        return {readonly: !canManage, source, target};
     } catch (error) {
         return apiError(error);
     }
@@ -475,7 +593,7 @@ export async function addTranslation(input: {
         const currentUser = await sessionUser();
         if ("error" in currentUser) return currentUser;
         const project = await getProject(input.id, currentUser.id);
-        if (project instanceof Response) return responseError(project);
+        if ("error" in project) return project;
 
         await db.update(projectTable).set({
             translationNames: sql`array_append(${projectTable.translationNames}, ${input.name})`,
@@ -500,7 +618,9 @@ export async function saveTranslation(input: {
         const currentUser = await sessionUser();
         if ("error" in currentUser) return currentUser;
         const project = await getProject(input.id, currentUser.id, Role.CONTRIBUTOR);
-        if (project instanceof Response) return responseError(project);
+        if ("error" in project) return project;
+        const role = roleIn(currentUser.id, project);
+        if (role === Role.NONE) return {error: "You do not have permission to edit this project."};
         if (!project.translationBranch) return {error: "Please provide a translation branch before updating it."};
 
         const translationIndex = project.translationNames.indexOf(input.translation);
@@ -509,18 +629,135 @@ export async function saveTranslation(input: {
             .from(userTable).where(eq(userTable.id, project.owner)).limit(1);
         if (!appId) return {error: "GitHub App is not configured"};
 
-        const {targetOwner: owner, targetRepo: repo, translationBranch: branch} = project;
+        const {targetOwner: owner, targetRepo: repo, translationBranch} = project;
+        if (project.draftBranch === translationBranch) {
+            return {error: "The draft branch must be different from the translation branch."};
+        }
+        const branch = role === Role.CONTRIBUTOR && project.draftBranch
+            ? project.draftBranch
+            : translationBranch;
         const octokit = await github.getInstallationOctokit(appId);
-        await createBranchIfNotExists(owner, repo, branch, octokit);
+        await createBranchIfNotExists(
+            owner,
+            repo,
+            branch,
+            octokit,
+            branch === project.draftBranch ? translationBranch : undefined
+        );
         const basePath = input.locale === project.defaultLanguage
             ? project.translationSources[translationIndex]
-            : project.translationTargets[translationIndex];
+            : [project.translationTargets[translationIndex], input.locale].filter(Boolean).join("/");
+        const filePath = [basePath, input.path].filter(Boolean).join("/").replace(/\/+$/, "");
+        let sha: string | undefined;
+        try {
+            const {data} = await octokit.rest.repos.getContent({
+                owner, repo, path: filePath, ref: branch,
+            });
+            if (Array.isArray(data)) return {error: "The selected path is not a file."};
+            sha = data.sha;
+        } catch (error) {
+            if (!(error && typeof error === "object" && "status" in error && error.status === 404)) {
+                throw error;
+            }
+        }
+
         await octokit.rest.repos.createOrUpdateFileContents({
             owner, repo, branch, message: input.message,
-            path: `${basePath}/${input.locale}/${input.path}`,
+            path: filePath,
             content: Buffer.from(input.content, "utf8").toString("base64"),
+            ...(sha ? {sha} : {}),
         });
         return {};
+    } catch (error) {
+        return apiError(error);
+    }
+}
+
+export async function acceptDraftTranslations(projectId: number): Promise<ApiResponse<{message: string}>> {
+    try {
+        const currentUser = await sessionUser();
+        if ("error" in currentUser) return currentUser;
+        const project = await getProject(projectId, currentUser.id, Role.ADMIN);
+        if ("error" in project) return project;
+        if (!hasPermissions(currentUser.id, project)) {
+            return {error: "Only project owners and administrators can accept draft translations."};
+        }
+        if (!project.translationBranch || !project.draftBranch) {
+            return {error: "Configure both translation and draft branches before accepting translations."};
+        }
+        if (project.translationBranch === project.draftBranch) {
+            return {error: "The draft branch must be different from the translation branch."};
+        }
+
+        const [{appId}] = await db.select({appId: userTable.githubAppId})
+            .from(userTable).where(eq(userTable.id, project.owner)).limit(1);
+        if (!appId) return {error: "GitHub App is not configured"};
+
+        const octokit = await github.getInstallationOctokit(appId);
+        const draftExists = await createBranchIfNotExists(
+            project.targetOwner,
+            project.targetRepo,
+            project.draftBranch,
+            octokit,
+            project.translationBranch
+        );
+        if (!draftExists) return {message: "The draft branch was initialized; there are no translations to accept yet."};
+        await octokit.rest.repos.merge({
+            owner: project.targetOwner,
+            repo: project.targetRepo,
+            base: project.translationBranch,
+            head: project.draftBranch,
+            commit_message: `Accept draft translations for ${project.name}`,
+        });
+        return {message: `Draft translations merged into ${project.translationBranch}.`};
+    } catch (error) {
+        return apiError(error);
+    }
+}
+
+export async function createTranslationPullRequest(projectId: number): Promise<ApiResponse<{url: string}>> {
+    try {
+        const currentUser = await sessionUser();
+        if ("error" in currentUser) return currentUser;
+        const project = await getProject(projectId, currentUser.id, Role.ADMIN);
+        if ("error" in project) return project;
+        if (!hasPermissions(currentUser.id, project)) {
+            return {error: "Only project owners and administrators can create a pull request."};
+        }
+        if (!project.translationBranch) return {error: "Please configure a translation branch first."};
+
+        const [{appId}] = await db.select({appId: userTable.githubAppId})
+            .from(userTable).where(eq(userTable.id, project.owner)).limit(1);
+        if (!appId) return {error: "GitHub App is not configured"};
+
+        const octokit = await github.getInstallationOctokit(appId);
+        const {data: repository} = await octokit.rest.repos.get({
+            owner: project.targetOwner,
+            repo: project.targetRepo,
+        });
+        const base = repository.default_branch;
+        if (base === project.translationBranch) {
+            return {error: "The translation branch is already the repository's default branch."};
+        }
+
+        const {data: existingPullRequests} = await octokit.rest.pulls.list({
+            owner: project.targetOwner,
+            repo: project.targetRepo,
+            state: "open",
+            head: `${project.targetOwner}:${project.translationBranch}`,
+            base,
+        });
+        if (existingPullRequests[0]) return {url: existingPullRequests[0].html_url};
+
+        const {data: pullRequest} = await octokit.rest.pulls.create({
+            owner: project.targetOwner,
+            repo: project.targetRepo,
+            head: project.translationBranch,
+            base,
+            title: `Translations for ${project.name}`,
+            body: `Please review the translation changes on \`${project.translationBranch}\`.`,
+        });
+        return {url: pullRequest.html_url};
     } catch (error) {
         return apiError(error);
     }
@@ -531,7 +768,7 @@ export async function removeTranslation(id: number, name: string): Promise<Empty
         const currentUser = await sessionUser();
         if ("error" in currentUser) return currentUser;
         const project = await getProject(id, currentUser.id);
-        if (project instanceof Response) return responseError(project);
+        if ("error" in project) return project;
 
         const index = project.translationNames.indexOf(name);
         if (index < 0) return {error: "Cannot find such translation name"};
@@ -565,6 +802,8 @@ export async function getGitHubRepos(): Promise<ApiResponse<{repos: string[]; re
 
 export async function checkAuth(input: {user: string; password: string}): Promise<EmptyApiResponse> {
     try {
+        await new Promise(r => setTimeout(r, 3000));
+
         const [user] = await db.select().from(userTable).where(eq(userTable.pseudo, input.user)).limit(1);
         if (!user) return {error: "Cannot find such user"};
         if (!await verify(user.password, input.password)) return {error: "Invalid password"};

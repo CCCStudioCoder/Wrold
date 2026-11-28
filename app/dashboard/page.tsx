@@ -6,7 +6,7 @@ import {Loading} from "@/app/util/components";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {getCurrentUser, getProjectForRead, joinInviteToken} from "@/app/util/server";
-import {roleIn, targetURL} from "@/app/util/projects";
+import {roleIn, targetURL} from "@/app/util/shared";
 
 export default function Dashboard() {
     const [UserProvider, user, refreshUserData] = useAPI("/", getCurrentUser);

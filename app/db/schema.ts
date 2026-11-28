@@ -24,7 +24,7 @@ export const projectTable = snakeCase.table("projects", {
     contributors: integer().array().notNull().default([]),
     isPublic: boolean().notNull(),
     defaultLanguage: varchar().notNull().default("en"),
-    locale: varchar().notNull().array().default([]),
+    locales: varchar().notNull().array().default([]),
     translationBranch: varchar(),
     draftBranch: varchar(),
     translationNames: varchar().array().notNull().default([]),

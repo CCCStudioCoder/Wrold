@@ -40,7 +40,7 @@ export async function branchExists(
         });
 
         return true
-    } catch (e) {
+    } catch {
         return false
     }
 }
@@ -48,12 +48,18 @@ export async function branchExists(
 /**
  * Returns a Promise containing whether the branch exists.
  */
-export async function createBranchIfNotExists(owner: string, repo: string, branch: string, octokit: Octokit): Promise<boolean> {
+export async function createBranchIfNotExists(
+    owner: string,
+    repo: string,
+    branch: string,
+    octokit: Octokit,
+    baseBranch?: string
+): Promise<boolean> {
     if(!await branchExists(owner, repo, branch, octokit)) {
-        const commit = await octokit.rest.repos.listCommits({
-            owner,
-            repo,
-        }).then(res => res.data[0].sha);
+        const commit = baseBranch
+            ? await octokit.rest.repos.getBranch({owner, repo, branch: baseBranch}).then(res => res.data.commit.sha)
+            : await octokit.rest.repos.listCommits({owner, repo}).then(res => res.data[0]?.sha);
+        if (!commit) throw new Error("Cannot create a branch because the repository has no commits.");
 
         await octokit.rest.git.createRef({
             owner,

@@ -28,7 +28,7 @@ export default function EditorPage(slug: SearchParams<PathAndLocaleSlug>) {
         if ("error" in projectResult) return <p>{projectResult.error}</p>;
 
         const contentResult = path
-            ? await getGitHubContent({project: Number(id), path: path[0], locale})
+            ? await getGitHubContent({project: Number(id), path: path[0], subpath: path.slice(1).join("/"), locale})
             : undefined;
         if (contentResult && "error" in contentResult) return <p>{contentResult.error}</p>;
 

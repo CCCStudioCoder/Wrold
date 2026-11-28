@@ -3,7 +3,7 @@
 import {Suspense, useEffect, useRef, useState} from "react";
 import {Loading} from "@/app/util/components";
 import {useRouter} from "next/navigation";
-import {GITHUB_APP_REDIRECT} from "@/app/util/misc";
+import {GITHUB_APP_REDIRECT} from "@/app/util/shared";
 import {AppRouterInstance} from "next/dist/shared/lib/app-router-context.shared-runtime";
 import {createProject, getGitHubRepos} from "@/app/util/server";
 
@@ -18,29 +18,33 @@ export default function NewProject() {
     const router = useRouter();
 
     useEffect(() => {
-        document.title = "Wrold project creation"
+        document.title = "Wrold project creation";
     }, []);
 
     return (
         <div>
             <h1>New Project</h1>
-            <label htmlFor="name">Project name (by default the name of the selected repository</label>
-            <input name="name" type="text" ref={nameRef} />
+            <label htmlFor="name">Project name (by default the name of the selected repository)</label>
+            <input id="name" name="name" type="text" ref={nameRef} />
             <p>Select repository</p>
             <Suspense fallback={<Loading height={500} width={500} />}>
-                <RepositoryDropdown selectedRepo={selectedRepo} setSelectedRepo={setSelectedRepo} router={router} />
+                <RepositoryDropdown selectedRepo={selectedRepo} setSelectedRepo={setSelectedRepo} setStatusInfo={setStatusInfo} router={router} />
             </Suspense>
-            <label htmlFor="language">Project's default language (code)</label>
-            <input name="language" type="text" defaultValue="en" ref={languageRef} />
+            <label htmlFor="language">Project&apos;s default language (code)</label>
+            <input id="language" name="language" type="text" defaultValue="en" ref={languageRef} />
             <label htmlFor="isPrivate">Make project private</label>
-            <input name="isPrivate" type="checkbox" ref={privateRef} />
-            <p>{statusInfo}</p>
-            <button onClick={submit}>Create project</button>
+            <input id="isPrivate" name="isPrivate" type="checkbox" ref={privateRef} />
+            {statusInfo && <p role="status">{statusInfo}</p>}
+            <button type="button" onClick={submit}>Create project</button>
         </div>
     );
 
     async function submit() {
-        const parts = selectedRepo.split("/")
+        const parts = selectedRepo.split("/");
+        if (parts.length !== 2 || parts.some(part => !part)) {
+            setStatusInfo("Select a repository before creating a project.");
+            return;
+        }
         const name = nameRef.current!.value.trim() || parts[1];
         const defaultLanguage = languageRef.current!.value;
         const isPrivate = privateRef.current!.checked;
@@ -56,15 +60,16 @@ export default function NewProject() {
         if(typeof result !== "number") {
             setStatusInfo(result.error);
         } else {
-            router.replace("/projects/" + name);
+            router.replace("/projects/" + result);
             router.refresh();
         }
     }
 }
 
-function RepositoryDropdown({selectedRepo, setSelectedRepo, router}: {
+function RepositoryDropdown({selectedRepo, setSelectedRepo, setStatusInfo, router}: {
     selectedRepo: string;
     setSelectedRepo: (repo: string) => void;
+    setStatusInfo: (status: string) => void;
     router: AppRouterInstance;
 }) {
     const [repos, setRepos] = useState<string[]>([]);
@@ -72,18 +77,22 @@ function RepositoryDropdown({selectedRepo, setSelectedRepo, router}: {
     useEffect(() => {
         getGitHubRepos().then(data => {
                 if("error" in data) {
-                    router.replace(GITHUB_APP_REDIRECT);
-                    router.refresh();
+                    if ("redirect" in data && data.redirect) {
+                        router.replace(GITHUB_APP_REDIRECT);
+                        router.refresh();
+                    } else {
+                        setStatusInfo(data.error);
+                    }
                 } else setRepos(data.repos);
             });
-    }, []);
+    }, [router, setStatusInfo]);
 
     return (
-        <div>
-            {repos.map((repo, i) => (
-                <div key={i} className={`${repo == selectedRepo ? "selected" : ""}`} onClick={() => setSelectedRepo(repo)}>
+        <div role="group" aria-label="Available repositories">
+            {repos.map(repo => (
+                <button key={repo} type="button" aria-pressed={repo === selectedRepo} className={repo === selectedRepo ? "selected" : ""} onClick={() => setSelectedRepo(repo)}>
                     {repo.split("/")[1]}
-                </div>
+                </button>
             ))}
         </div>
     );

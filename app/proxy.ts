@@ -6,6 +6,7 @@ export function proxy(request: NextRequest) {
     const user = request.cookies.get("user")?.value;
 
     if (pathname !== "/" && !session) {
+        console.error("Redirected by proxy");
         return Response.redirect(
             new URL(`/auth/login?url=${request.url}`, request.url)
         );
@@ -25,7 +26,8 @@ export function proxy(request: NextRequest) {
 const noLogin = [
     "auth",
     "_next",
-    "favicon.ico"
+    "favicon.ico",
+    "projects"
 ];
 
 export const config = {

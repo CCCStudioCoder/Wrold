@@ -3,7 +3,7 @@
   <component name="SwaggerSettings">
     <remoteSpecificationUrls>
       <UrlInfo>
-        <option name="urlString" value="localhost:3000/api/user_data" />
+        <option name="urlString" value="localhost:3000/api/" />
       </UrlInfo>
     </remoteSpecificationUrls>
   </component>

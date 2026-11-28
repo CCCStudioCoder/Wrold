@@ -46,13 +46,14 @@ export function useAPI<Return extends object, Args extends unknown[]>(
     const router = useRouter();
 
     useEffect(() => {
-        unwrap(args as Args, res => api(...res).then(res => setContent(res)));
+        unwrap(Promise.all(args), res => api(...res).then(res => setContent(res)));
     }, [event]);
 
     const Error = () => {
         useEffect(() => {
             if(content && "error" in content) {
-                router.replace("/auth/login?url=" + redirect);
+                console.error(content.error);
+                unwrap(redirect, res => router.replace("/auth/login?url=" + res));
             }
         }, []);
         return <p className="text-red-600">{content && "error" in content ? content.error : ""}</p>
@@ -87,50 +88,69 @@ export function EditorCapsule(
     const [toolbox, setToolbox] = useState(() => DEFAULT_TOOLBOX());
 
 
-    const ContentList = () => {
+    const renderContentList = () => {
         if(!path) {
             const isSrc = project.defaultLanguage === locale;
-            return project.translationNames.map((tr, i) => (
-                <Link href={`/projects/${id}/${locale}/${
-                    isSrc ? project.translationSources[i] : project.translationTargets[i]
-                }`}>{tr}</Link>
-            ));
+            return (
+                <div>
+                    <div className="mb-4"><p className="mb-1 text-sm opacity-60">Available groups</p><h2 className="mb-0 text-xl">Choose a translation</h2></div>
+                    {project.translationNames.length ? (
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            {project.translationNames.map((tr, i) => (
+                                <Link key={tr} href={`/projects/${id}/${locale}/${tr}`} className="group rounded-2xl border border-primary/20 bg-emph-bg/35 p-5 text-foreground shadow-sm transition hover:-translate-y-0.5 hover:border-primary/50">
+                                    <span className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-primary-soft text-sm font-bold text-primary">{String(i + 1).padStart(2, "0")}</span>
+                                    <p className="mb-1 font-semibold">{tr}</p><p className="mb-0 text-xs opacity-55">{isSrc ? project.translationSources[i] : project.translationTargets[i]}</p>
+                                    <span className="mt-4 block text-sm font-semibold text-primary opacity-0 transition group-hover:opacity-100">Browse →</span>
+                                </Link>
+                            ))}
+                        </div>
+                    ) : <p className="rounded-2xl border border-dashed border-primary/30 p-6 opacity-70">No translation groups are configured.</p>}
+                </div>
+            );
         }
         if(Array.isArray(source)) {
-            return (<ul>{source.map((item, i) => (
-                <Link key={i} href={`/projects/${id}/${locale}/${(path ?? []).join("/")}/${item}`}>{item}</Link>
-            ))}</ul>);
+            return (
+                <div>
+                    <div className="mb-4"><p className="mb-1 text-sm opacity-60">Repository files</p><h2 className="mb-0 text-xl">Choose a file</h2></div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                        {source.map((item, i) => (
+                            <Link key={`${item}-${i}`} href={`/projects/${id}/${locale}/${(path ?? []).join("/")}/${item}`} className="flex items-center gap-3 rounded-xl border border-primary/15 bg-emph-bg/25 px-4 py-3 font-medium text-foreground transition hover:border-primary/40 hover:bg-emph-bg/50">
+                                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-soft text-xs font-bold text-primary">{item.includes(".") ? item.split(".").pop()?.slice(0, 3).toUpperCase() : "DIR"}</span>
+                                <span className="min-w-0 truncate">{item}</span>
+                            </Link>
+                        ))}
+                    </div>
+                </div>
+            );
         }
 
         if (typeof source !== "string" || (target !== undefined && typeof target !== "string")) {
-            return <p>Translation content is unavailable.</p>;
+            return <p className="rounded-2xl border border-primary/20 bg-emph-bg/40 p-6">Translation content is unavailable.</p>;
         }
+        if(readonly) return <p className="rounded-2xl border border-primary/20 bg-emph-bg/40 p-6">You are not allowed to edit this project.</p>;
 
-        return readonly
-            ? <p>Your are not allowed to view and edit this project.</p>
-            : (
-                <ToolboxModifier value={buttons => setToolbox(DEFAULT_TOOLBOX(buttons))}>
-                    <Editor content={target || source} src={source} project={project} path={[locale, ...path!]} />
-                </ToolboxModifier>
-            );
+        return (
+            <ToolboxModifier value={buttons => setToolbox(() => DEFAULT_TOOLBOX(buttons))}>
+                <Editor content={target || source} src={source} project={project} path={[locale, ...path]} />
+            </ToolboxModifier>
+        );
     }
+
+    const breadcrumb = (path ?? []).filter(Boolean);
 
     return (
         <main>
-            <div>
-                <Link href={`/projects/${id}/`}>${id}</Link>
-                /
-                <Link href={`/projects/${id}/${locale}/`}>${locale}</Link>
-                /
-                {(path ?? []).map((item, i, array) => (
-                    <Link href={`/projects/${id}/${locale}/${array.slice(0, i).join("/")}`}>${item}</Link>
-                )).join("/")}
-                <ToolboxProvider value={toolbox}>
-                    <EditorToolbox project={project} path={path} />
-                </ToolboxProvider>
-            </div>
-
-            <ContentList />
+            <header className="mb-5 rounded-2xl border border-primary/15 bg-emph-bg/30 px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <nav className="flex min-w-0 flex-wrap items-center gap-1 text-sm" aria-label="Breadcrumb">
+                        <Link href={`/projects/${id}/`} className="rounded-md px-2 py-1 hover:bg-primary-soft">{project.name}</Link>
+                        <span className="opacity-35">/</span><Link href={`/projects/${id}/${locale}/`} className="rounded-md px-2 py-1 hover:bg-primary-soft">{locale}</Link>
+                        {breadcrumb.map((item, i) => <span key={`${item}-${i}`} className="flex items-center gap-1"><span className="opacity-35">/</span><Link href={`/projects/${id}/${locale}/${breadcrumb.slice(0, i + 1).join("/")}`} className="max-w-40 truncate rounded-md px-2 py-1 hover:bg-primary-soft">{item}</Link></span>)}
+                    </nav>
+                    <ToolboxProvider value={toolbox}><EditorToolbox project={project} path={path} /></ToolboxProvider>
+                </div>
+            </header>
+            {renderContentList()}
         </main>
     );
 }

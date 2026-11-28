@@ -29,28 +29,24 @@ export default function Login({searchParams}: AwaitingRedirect) {
 
     useEffect(() => {
         document.title = "Login to Wrold";
-    });
+    }, []);
 
     return (
         <main>
-            <h1>Creating an OverTranslated account</h1>
+            <h1>Logging in to Wrold</h1>
             <section>
-                <label>Username</label>
-                <input type="text" ref={userRef} />
+                <label htmlFor="username">Username</label>
+                <input id="username" type="text" ref={userRef} />
             </section>
             <section>
-                <label>Password</label>
-                <input type="password" ref={passwordRef} />
+                <label htmlFor="password">Password</label>
+                <input id="password" type="password" ref={passwordRef} />
             </section>
             <p style={{color: "red"}}>{statusInfo}</p>
-            <button onClick={handle}>Submit</button>
+            <button onClick={submit}>Submit</button>
             <Link href={'./signin?url=' + redirect}>Create an account</Link>
         </main>
     );
-
-    function handle() {
-        setTimeout(submit, 2000); // Avoid brute-force
-    }
 
     async function submit() {
         const user = userRef.current!.value;

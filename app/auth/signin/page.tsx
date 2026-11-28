@@ -17,8 +17,8 @@ export default function Signing({ searchParams }: AwaitingRedirect) {
     }, [searchParams]);
 
     useEffect(() => {
-        document.title = "Create an Wrold account";
-    });
+        document.title = "Create a Wrold account";
+    }, []);
 
     const redirect = url ?? "/";
 
@@ -28,18 +28,18 @@ export default function Signing({ searchParams }: AwaitingRedirect) {
 
     return (
         <main>
-            <h1>Logging in to OverTranslated</h1>
+            <h1>Create a Wrold account</h1>
             <section>
-                <label>Username</label>
-                <input type="text" ref={userRef} />
+                <label htmlFor="username">Username</label>
+                <input id="username" type="text" ref={userRef} />
             </section>
             <section>
-                <label>Password</label>
-                <input type="password" ref={pwRef} />
+                <label htmlFor="password">Password</label>
+                <input id="password" type="password" ref={pwRef} />
             </section>
             <section>
-                <label>Confirm password</label>
-                <input type="password" ref={cfPwRef} />
+                <label htmlFor="confirm-password">Confirm password</label>
+                <input id="confirm-password" type="password" ref={cfPwRef} />
             </section>
             <p style={{color: "red"}} >{statusInfo}</p>
             <button onClick={handle}>Submit</button>
@@ -57,6 +57,7 @@ export default function Signing({ searchParams }: AwaitingRedirect) {
         const cfPw = cfPwRef.current!.value;
 
         if(pw !== cfPw) {
+            setStatusInfo("Passwords do not match.");
             return;
         }
 

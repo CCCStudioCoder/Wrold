@@ -35,7 +35,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   );
 
   async function DashboardOrLogin() {
-    const [_, sessionValid] = await validateSession();
+    const sessionValid = (await validateSession())[1];
 
     return sessionValid
       ? <li><Link href="/dashboard" className="button-strong">Dashboard</Link></li>

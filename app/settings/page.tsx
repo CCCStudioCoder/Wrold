@@ -3,7 +3,7 @@
 import {useEffect, useRef, useState} from "react";
 import {useRouter} from "next/navigation";
 import {useAPI} from "@/app/util/client";
-import {GITHUB_APP_REDIRECT} from "@/app/util/misc";
+import {GITHUB_APP_REDIRECT} from "@/app/util/shared";
 import {deleteUser, getCurrentUser, updateSession, updateUser} from "@/app/util/server";
 
 export default function Settings() {
