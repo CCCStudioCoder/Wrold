@@ -66,7 +66,7 @@ export default function ProjectSettings(slug: SearchParams) {
                     </UserProvider>
                 )}
             </ProjectProvider>
-            {status && <p className="mt-5 rounded-xl border border-primary/20 bg-emph-bg/40 px-4 py-3">{status}</p>}
+            {status && <p role={status.startsWith("Error:") ? "alert" : "status"} className={`mt-5 rounded-xl border px-4 py-3 text-sm font-medium ${status.startsWith("Error:") ? "border-red-600/30 bg-red-600/10 text-red-700 dark:text-red-300" : "border-primary/20 bg-emph-bg/40 text-primary"}`}>{status}</p>}
         </main>
     );
 }

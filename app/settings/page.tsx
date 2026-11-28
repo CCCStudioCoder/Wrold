@@ -39,7 +39,7 @@ export default function Settings() {
                 <label htmlFor="nPw">New password</label>
                 <input type="password" name="nPw" ref={newPwRef} />
             </fieldset>
-            <p>{statusInfo}</p>
+            {statusInfo && <p role="status" className={`my-3 rounded-xl border px-4 py-3 text-sm font-medium ${statusInfo.startsWith("Error:") ? "border-red-600/30 bg-red-600/10 text-red-700 dark:text-red-300" : "border-primary/20 bg-emph-bg/40 text-primary"}`}>{statusInfo}</p>}
             <fieldset>
                 <a href={GITHUB_APP_REDIRECT}>Connect to GitHub app</a>
                 <button onClick={updateSettings}>Save</button>

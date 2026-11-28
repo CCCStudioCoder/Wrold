@@ -56,7 +56,7 @@ export function useAPI<Return extends object, Args extends unknown[]>(
                 unwrap(redirect, res => router.replace("/auth/login?url=" + res));
             }
         }, []);
-        return <p className="text-red-600">{content && "error" in content ? content.error : ""}</p>
+        return <p role="alert" className="rounded-xl border border-red-600/30 bg-red-600/10 px-4 py-3 text-sm font-medium text-red-700 dark:text-red-300">{content && "error" in content ? content.error : ""}</p>
     };
 
     function Provider({ children, width, height }: Props<Return> & DimensionProps): ReactNode {

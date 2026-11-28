@@ -41,7 +41,7 @@ export default function Signing({ searchParams }: AwaitingRedirect) {
                 <label htmlFor="confirm-password">Confirm password</label>
                 <input id="confirm-password" type="password" ref={cfPwRef} />
             </section>
-            <p style={{color: "red"}} >{statusInfo}</p>
+            {statusInfo && <p role="alert" className="my-3 rounded-xl border border-red-600/30 bg-red-600/10 px-4 py-3 text-sm font-medium text-red-700 dark:text-red-300">{statusInfo}</p>}
             <button onClick={handle}>Submit</button>
             <Link href={"./login?url=" + redirect}>Log in</Link>
         </main>

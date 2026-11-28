@@ -89,7 +89,7 @@ export default function Dashboard() {
                 <h2 className="mb-4 text-xl font-semibold">Join a project</h2>
                 <label className="mb-2 block text-sm font-medium" htmlFor="invite-token">Invite token</label>
                 <input id="invite-token" type="text" ref={tokenRef} />
-                {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+                {error && <p role="alert" className="mt-3 rounded-lg border border-red-600/30 bg-red-600/10 px-3 py-2 text-sm font-medium text-red-700 dark:text-red-300">{error}</p>}
                 <div className="mt-5 flex justify-end gap-2">
                 <button type="button" className="button-weak transition-all duration-150 ease-out hover:-translate-y-0.5 active:translate-y-0" onClick={() => setJoinPopup(false)}>Cancel</button>
                 <button type="button" className="button-strong transition-all duration-150 ease-out hover:-translate-y-0.5 active:translate-y-0" onClick={async () => {

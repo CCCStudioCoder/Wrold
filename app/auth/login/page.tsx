@@ -42,7 +42,7 @@ export default function Login({searchParams}: AwaitingRedirect) {
                 <label htmlFor="password">Password</label>
                 <input id="password" type="password" ref={passwordRef} />
             </section>
-            <p style={{color: "red"}}>{statusInfo}</p>
+            {statusInfo && <p role="alert" className="my-3 rounded-xl border border-red-600/30 bg-red-600/10 px-4 py-3 text-sm font-medium text-red-700 dark:text-red-300">{statusInfo}</p>}
             <button onClick={submit}>Submit</button>
             <Link href={'./signin?url=' + redirect}>Create an account</Link>
         </main>

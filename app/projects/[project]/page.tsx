@@ -29,7 +29,7 @@ export default function ProjectPage(slug: SearchParams) {
         if(Number.isNaN(id)) return <NotFound />;
 
         const req = await fromUser(id);
-        if("error" in req) return <div className="rounded-2xl border border-primary/20 bg-emph-bg/40 p-6">{req.error}</div>;
+        if("error" in req) return <div role="alert" className="rounded-2xl border border-red-600/30 bg-red-600/10 p-6 text-sm font-medium text-red-700 dark:text-red-300">{req.error}</div>;
 
         const project = req;
         const locales = [project.defaultLanguage, ...project.locales.filter(locale => locale !== project.defaultLanguage)];

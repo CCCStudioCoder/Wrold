@@ -34,7 +34,7 @@ export default function NewProject() {
             <input id="language" name="language" type="text" defaultValue="en" ref={languageRef} />
             <label htmlFor="isPrivate">Make project private</label>
             <input id="isPrivate" name="isPrivate" type="checkbox" ref={privateRef} />
-            {statusInfo && <p role="status">{statusInfo}</p>}
+            {statusInfo && <p role="alert" className="my-3 rounded-xl border border-red-600/30 bg-red-600/10 px-4 py-3 text-sm font-medium text-red-700 dark:text-red-300">{statusInfo}</p>}
             <button type="button" onClick={submit}>Create project</button>
         </div>
     );
