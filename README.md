@@ -1,6 +1,6 @@
 # Wrold
 
-Spaceship is a Next.js app for managing GitHub-backed translation projects. Users can create accounts, connect their GitHub installation, create translation projects from repositories, manage translation files, and collaborate through invite tokens.
+Wrold is a Next.js app for managing GitHub-backed translation projects. Users can create accounts, connect their GitHub installation, create translation projects from repositories, manage translation files, and collaborate through invite tokens.
 
 ## Overview
 
@@ -17,7 +17,7 @@ The product is organized around a few core flows:
 - React 19
 - TypeScript
 - Drizzle ORM
-- Neon Postgres
+- Drizzle self-hosted Postgres database
 - GitHub App API via Octokit
 - Argon2 for password hashing
 
@@ -59,7 +59,7 @@ wrold/
 
 2. Configure environment variables in `.env` or `.env.local`:
    ```bash
-   DATABASE_URL=...
+   DATABASE_URL=postgres:\\user:password@localhost:5432/wrold
    GITHUB_APP_ID=...
    GITHUB_APP_KEY=...
    ```
@@ -84,7 +84,8 @@ The app connects to GitHub using a GitHub App. After installation, it stores the
 
 ## Documentation
 
-- API reference: `app/api/README.md`
+- Project official docs: `app/docs`
+  - Source: `docs`
 - Database schema: `app/db/schema.ts`
 - Project utilities: `app/util/`
 
@@ -101,3 +102,15 @@ npm run drizzle  # generate and apply Drizzle migrations
 ## Notes
 
 This project is still under active development, and some endpoints and UI flows are implementation-focused rather than fully polished. The API README documents the current behavior and request/response patterns used by the application.
+
+## AI use
+
+This project was not vibecoded at all, but AI was used for the design because CCC make terrible one.
+
+## Upcoming features
+
+- Patch notes
+- Revoke modifications
+- Modification history
+- Complete documentation
+- If someone kind here is a good designer, I would be grateful if he/she can help.
