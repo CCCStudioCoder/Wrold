@@ -37,7 +37,7 @@ jobs:
             git --version
 
             echo "=== Entering project ==="
-            cd ~/apps/world
+            cd ~/apps/wrold
             pwd
 
             echo "=== Git pull ==="
