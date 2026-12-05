@@ -1,4 +1,6 @@
+
 name: Deploy to VPS
+
 on:
   push:
     branches:
@@ -15,21 +17,43 @@ jobs:
           ssh-private-key: ${{ secrets.VPS_SSH_KEY }}
 
       - name: Deploy
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
         run: |
           mkdir -p ~/.ssh
           ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
 
           ssh deploy@"$VPS_HOST" 'bash -s' <<'REMOTE'
-            set -e
+            set -Eeuo pipefail
+            trap 'echo "FAILED at line $LINENO: $BASH_COMMAND"' ERR
 
+            echo "=== Loading NVM ==="
             export NVM_DIR="$HOME/.nvm"
             source "$NVM_DIR/nvm.sh"
 
-            cd ~/apps/world
+            echo "=== Checking environment ==="
+            node -v
+            npm -v
+            git --version
 
+            echo "=== Entering project ==="
+            cd ~/apps/world
+            pwd
+
+            echo "=== Git pull ==="
             git pull --ff-only origin main
+
+            echo "=== Installing dependencies ==="
             npm ci
+
+            echo "=== Drizzle migrations ==="
             npx drizzle-kit migrate
+
+            echo "=== Building Next.js ==="
             npm run build
+
+            echo "=== Restarting PM2 ==="
             pm2 restart world --update-env
+
+            echo "=== DEPLOYMENT SUCCESS ==="
           REMOTE
