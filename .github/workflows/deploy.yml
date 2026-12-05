@@ -17,19 +17,14 @@ jobs:
       - name: Deploy
         run: |
           mkdir -p ~/.ssh
-          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
 
-          ssh deploy@"$VPS_HOST" 'bash -s' <<'REMOTE'
-            set -e
+          echo "Testing VPS_HOST..."
+          echo "$VPS_HOST"
 
-            export NVM_DIR="$HOME/.nvm"
-            source "$NVM_DIR/nvm.sh"
+          echo "Scanning SSH host..."
+          ssh-keyscan -v -H "$VPS_HOST" >> ~/.ssh/known_hosts
 
-            cd ~/apps/world
-
-            git pull --ff-only origin main
-            npm ci
-            npx drizzle-kit migrate
-            npm run build
-            pm2 restart world --update-env
-          REMOTE
+          echo "Testing SSH connection..."
+          ssh -vvv deploy@"$VPS_HOST" "whoami"
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
