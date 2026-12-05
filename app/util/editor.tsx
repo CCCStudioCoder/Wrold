@@ -135,7 +135,7 @@ export function Editor({content, src, project, path, readonly = false}: {content
                                     <div className="flex shrink-0 gap-2">
                                         <a href={item.url} target="_blank" rel="noreferrer" className="button-weak">View</a>
                                         {!readonly &&
-                                            <button type="button" className="button-weak" onClick={() => setRevokeSha(item.sha)}>Revoke</button>}
+                                            <button type="button" className="button-weak" onClick={() => setRevokeSha(item.sha)}>Revoke from here</button>}
                                     </div>
                                 </div>
                             </article>))}
@@ -152,8 +152,8 @@ export function Editor({content, src, project, path, readonly = false}: {content
             <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
                 <section className="w-full max-w-md rounded-2xl border border-primary/20 bg-background p-6 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="revoke-title">
                     <p className="mb-1 text-xs font-semibold uppercase tracking-[0.14em] text-primary">Revoke modification</p>
-                    <h2 id="revoke-title" className="mb-2 text-xl">Undo this commit?</h2>
-                    <p className="mb-4 text-sm opacity-65">A revert commit will be created on the active branch. The current editor content may change.</p>
+                    <h2 id="revoke-title" className="mb-2 text-xl">Revoke changes from this point?</h2>
+                    <p className="mb-4 text-sm opacity-65">The file will be restored to its state immediately before this commit. This removes this commit and all later changes to this file, without affecting other files.</p>
                     {processError && <p role="alert" className="mt-3 rounded-lg border border-red-600/30 bg-red-600/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{processError}</p>}
                     <div className="mt-5 flex justify-end gap-2">
                         <button type="button" className="button-weak" disabled={revoking}

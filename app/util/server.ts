@@ -753,19 +753,80 @@ export async function revokeTranslationModification(input: {
         if (!appId) return {error: "GitHub App is not configured"};
 
         const octokit = await github.getInstallationOctokit(appId);
-        try {
-            await octokit.request("POST /repos/{owner}/{repo}/commits/{commit_sha}/revert", {
+        const translationIndex = project.translationNames.indexOf(input.translation);
+        if (translationIndex < 0) return {error: "Translation not found."};
+
+        const basePath = input.locale === project.defaultLanguage
+            ? project.translationSources[translationIndex]
+            : [project.translationTargets[translationIndex], input.locale].filter(Boolean).join("/");
+        const filePath = [basePath, input.path].filter(Boolean).join("/").replace(/\/+$/, "");
+        const {data: history} = await octokit.rest.repos.listCommits({
+            owner: project.targetOwner,
+            repo: project.targetRepo,
+            sha: branch,
+            path: filePath,
+            per_page: 20,
+        });
+        if (!history.some(commit => commit.sha === input.sha)) {
+            return {error: "This modification is not in the file history for the active branch. Refresh the file history and try again."};
+        }
+
+        const {data: selectedCommit} = await octokit.rest.repos.getCommit({
+            owner: project.targetOwner,
+            repo: project.targetRepo,
+            ref: input.sha,
+        });
+        const parentSha = selectedCommit.parents[0]?.sha;
+        let previousContent: string | undefined;
+        if (parentSha) {
+            try {
+                const {data: previousFile} = await octokit.rest.repos.getContent({
+                    owner: project.targetOwner,
+                    repo: project.targetRepo,
+                    path: filePath,
+                    ref: parentSha,
+                });
+                if (Array.isArray(previousFile) || previousFile.type !== "file") {
+                    return {error: "The file did not exist at the selected point in its history."};
+                }
+                previousContent = Buffer.from(previousFile.content, previousFile.encoding as BufferEncoding).toString("utf8");
+            } catch (error) {
+                if (!(error && typeof error === "object" && "status" in error && error.status === 404)) {
+                    throw error;
+                }
+            }
+        }
+
+        const {data: currentFile} = await octokit.rest.repos.getContent({
+            owner: project.targetOwner,
+            repo: project.targetRepo,
+            path: filePath,
+            ref: branch,
+        });
+        if (Array.isArray(currentFile) || currentFile.type !== "file") {
+            return {error: "The selected path is not a file on the active branch."};
+        }
+
+        const message = `Revoke changes since ${input.sha.slice(0, 7)}`;
+        if (previousContent === undefined) {
+            await octokit.rest.repos.deleteFile({
                 owner: project.targetOwner,
                 repo: project.targetRepo,
-                commit_sha: input.sha,
+                path: filePath,
+                message,
+                sha: currentFile.sha,
                 branch,
-                message: "Revert file modification",
             });
-        } catch (error) {
-            if (error && typeof error === "object" && "status" in error && error.status === 404) {
-                return {error: "The commit or target branch was not found. Refresh the file history and try again."};
-            }
-            throw error;
+        } else {
+            await octokit.rest.repos.createOrUpdateFileContents({
+                owner: project.targetOwner,
+                repo: project.targetRepo,
+                path: filePath,
+                message,
+                content: Buffer.from(previousContent, "utf8").toString("base64"),
+                sha: currentFile.sha,
+                branch,
+            });
         }
         return {};
     } catch (error) {
