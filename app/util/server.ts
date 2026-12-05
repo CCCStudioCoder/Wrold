@@ -673,6 +673,98 @@ export async function saveTranslation(input: {
     }
 }
 
+export type FileModification = {
+    sha: string;
+    message: string;
+    author: string;
+    date: string;
+    url: string;
+};
+
+export async function getTranslationFileHistory(input: {
+    id: number;
+    translation: string;
+    locale: string;
+    path: string;
+}): Promise<ApiResponse<{history: FileModification[]}>> {
+    try {
+        const currentUser = await sessionUser();
+        if ("error" in currentUser) return currentUser;
+        const project = await getProject(input.id, currentUser.id);
+        if ("error" in project) return project;
+
+        const translationIndex = project.translationNames.indexOf(input.translation);
+        if (translationIndex < 0) return {error: "Translation not found."};
+        const [{appId}] = await db.select({appId: userTable.githubAppId})
+            .from(userTable).where(eq(userTable.id, project.owner)).limit(1);
+        if (!appId) return {error: "GitHub App is not configured"};
+
+        const basePath = input.locale === project.defaultLanguage
+            ? project.translationSources[translationIndex]
+            : [project.translationTargets[translationIndex], input.locale].filter(Boolean).join("/");
+        const filePath = [basePath, input.path].filter(Boolean).join("/").replace(/\/+$/, "");
+        const role = roleIn(currentUser.id, project);
+        const branch = role !== Role.NONE && role === Role.CONTRIBUTOR && project.draftBranch
+            ? project.draftBranch
+            : project.translationBranch;
+        if (!branch) return {error: "Please provide a translation branch."};
+
+        const octokit = await github.getInstallationOctokit(appId);
+        const {data} = await octokit.rest.repos.listCommits({
+            owner: project.targetOwner,
+            repo: project.targetRepo,
+            sha: branch,
+            path: filePath,
+            per_page: 20,
+        });
+        return {history: data.map(commit => ({
+            sha: commit.sha,
+            message: commit.commit.message.split("\n")[0] || "File update",
+            author: commit.commit.author?.name || commit.author?.login || "Unknown",
+            date: commit.commit.author?.date || "",
+            url: commit.html_url,
+        }))};
+    } catch (error) {
+        return apiError(error);
+    }
+}
+
+export async function revokeTranslationModification(input: {
+    id: number;
+    translation: string;
+    locale: string;
+    path: string;
+    sha: string;
+}): Promise<EmptyApiResponse> {
+    try {
+        const currentUser = await sessionUser();
+        if ("error" in currentUser) return currentUser;
+        const project = await getProject(input.id, currentUser.id, Role.CONTRIBUTOR);
+        if ("error" in project) return project;
+        if (!project.translationBranch) return {error: "Please provide a translation branch before reverting changes."};
+
+        const role = roleIn(currentUser.id, project);
+        const branch = role === Role.CONTRIBUTOR && project.draftBranch
+            ? project.draftBranch
+            : project.translationBranch;
+        const [{appId}] = await db.select({appId: userTable.githubAppId})
+            .from(userTable).where(eq(userTable.id, project.owner)).limit(1);
+        if (!appId) return {error: "GitHub App is not configured"};
+
+        const octokit = await github.getInstallationOctokit(appId);
+        await octokit.request("POST /repos/{owner}/{repo}/commits/{commit_sha}/revert", {
+            owner: project.targetOwner,
+            repo: project.targetRepo,
+            commit_sha: input.sha,
+            branch,
+            message: "Revert file modification",
+        });
+        return {};
+    } catch (error) {
+        return apiError(error);
+    }
+}
+
 export async function acceptDraftTranslations(projectId: number): Promise<ApiResponse<{message: string}>> {
     try {
         const currentUser = await sessionUser();

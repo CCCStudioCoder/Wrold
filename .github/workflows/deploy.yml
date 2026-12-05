@@ -1,0 +1,35 @@
+name: Deploy to VPS
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Configure SSH
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.VPS_SSH_KEY }}
+
+      - name: Deploy
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+          ssh deploy@"$VPS_HOST" 'bash -s' <<'REMOTE'
+            set -e
+
+            export NVM_DIR="$HOME/.nvm"
+            source "$NVM_DIR/nvm.sh"
+
+            cd ~/apps/world
+
+            git pull --ff-only origin main
+            npm ci
+            npx drizzle-kit migrate
+            npm run build
+            pm2 restart world --update-env
+          REMOTE

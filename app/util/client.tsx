@@ -127,11 +127,10 @@ export function EditorCapsule(
         if (typeof source !== "string" || (target !== undefined && typeof target !== "string")) {
             return <p className="rounded-2xl border border-primary/20 bg-emph-bg/40 p-6">Translation content is unavailable.</p>;
         }
-        if(readonly) return <p className="rounded-2xl border border-primary/20 bg-emph-bg/40 p-6">You are not allowed to edit this project.</p>;
 
         return (
             <ToolboxModifier value={buttons => setToolbox(() => DEFAULT_TOOLBOX(buttons))}>
-                <Editor content={target || source} src={source} project={project} path={[locale, ...path]} />
+                <Editor content={target || source} src={source} project={project} path={[locale, ...path]} readonly={readonly} />
             </ToolboxModifier>
         );
     }
