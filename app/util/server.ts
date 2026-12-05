@@ -741,9 +741,10 @@ export async function revokeTranslationModification(input: {
         if ("error" in currentUser) return currentUser;
         const project = await getProject(input.id, currentUser.id, Role.CONTRIBUTOR);
         if ("error" in project) return project;
+        const role = roleIn(currentUser.id, project);
+        if (role === Role.NONE) return {error: "You do not have permission to edit this project."};
         if (!project.translationBranch) return {error: "Please provide a translation branch before reverting changes."};
 
-        const role = roleIn(currentUser.id, project);
         const branch = role === Role.CONTRIBUTOR && project.draftBranch
             ? project.draftBranch
             : project.translationBranch;
@@ -752,13 +753,20 @@ export async function revokeTranslationModification(input: {
         if (!appId) return {error: "GitHub App is not configured"};
 
         const octokit = await github.getInstallationOctokit(appId);
-        await octokit.request("POST /repos/{owner}/{repo}/commits/{commit_sha}/revert", {
-            owner: project.targetOwner,
-            repo: project.targetRepo,
-            commit_sha: input.sha,
-            branch,
-            message: "Revert file modification",
-        });
+        try {
+            await octokit.request("POST /repos/{owner}/{repo}/commits/{commit_sha}/revert", {
+                owner: project.targetOwner,
+                repo: project.targetRepo,
+                commit_sha: input.sha,
+                branch,
+                message: "Revert file modification",
+            });
+        } catch (error) {
+            if (error && typeof error === "object" && "status" in error && error.status === 404) {
+                return {error: "The commit or target branch was not found. Refresh the file history and try again."};
+            }
+            throw error;
+        }
         return {};
     } catch (error) {
         return apiError(error);

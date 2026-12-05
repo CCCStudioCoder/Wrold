@@ -112,13 +112,59 @@ export function Editor({content, src, project, path, readonly = false}: {content
     }
 
     function HistoryPopup() {
-        return <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"><section className="max-h-[80vh] w-full max-w-2xl overflow-hidden rounded-2xl border border-primary/20 bg-background shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="history-title"><header className="flex items-center justify-between border-b border-primary/15 px-5 py-4"><div><p className="mb-1 text-xs font-semibold uppercase tracking-[0.14em] text-primary">Repository</p><h2 id="history-title" className="mb-0 text-xl">Modification history</h2></div><button type="button" className="button-weak" onClick={() => setHistoryOpen(false)}>Close</button></header><div className="max-h-[60vh] space-y-2 overflow-y-auto p-5">{historyError && <p role="alert" className="rounded-lg border border-red-600/30 bg-red-600/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{historyError}</p>}{history.length === 0 && !historyError && <p className="text-sm opacity-60">No modifications found.</p>}{history.map(item => <article key={item.sha} className="rounded-xl border border-primary/15 bg-emph-bg/25 p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="mb-1 truncate font-semibold">{item.message}</p><p className="mb-0 text-xs opacity-55">{item.author}{item.date ? ` · ${new Date(item.date).toLocaleString()}` : ""}</p></div><div className="flex shrink-0 gap-2"><a href={item.url} target="_blank" rel="noreferrer" className="button-weak">View</a>{!readonly && <button type="button" className="button-weak" onClick={() => setRevokeSha(item.sha)}>Revoke</button>}</div></div></article>)}</div></section></div>;
+        return (
+            <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+                <section className="max-h-[80vh] w-full max-w-2xl overflow-hidden rounded-2xl border border-primary/20 bg-background shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="history-title">
+                    <header className="flex items-center justify-between border-b border-primary/15 px-5 py-4">
+                        <div>
+                            <p className="mb-1 text-xs font-semibold uppercase tracking-[0.14em] text-primary">Repository</p>
+                            <h2 id="history-title" className="mb-0 text-xl">Modification history</h2>
+                        </div>
+                        <button type="button" className="button-weak" onClick={() => setHistoryOpen(false)}>Close</button>
+                    </header>
+                    <div className="max-h-[60vh] space-y-2 overflow-y-auto p-5">
+                        {historyError && <p role="alert" className="rounded-lg border border-red-600/30 bg-red-600/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{historyError}</p>}
+                        {history.length === 0 && !historyError && <p className="text-sm opacity-60">No modifications found.</p>}
+                        {history.map(item => (
+                            <article key={item.sha} className="rounded-xl border border-primary/15 bg-emph-bg/25 p-4">
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="mb-1 truncate font-semibold">{item.message}</p>
+                                        <p className="mb-0 text-xs opacity-55">{item.author}{item.date ? ` · ${new Date(item.date).toLocaleString()}` : ""}</p>
+                                    </div>
+                                    <div className="flex shrink-0 gap-2">
+                                        <a href={item.url} target="_blank" rel="noreferrer" className="button-weak">View</a>
+                                        {!readonly &&
+                                            <button type="button" className="button-weak" onClick={() => setRevokeSha(item.sha)}>Revoke</button>}
+                                    </div>
+                                </div>
+                            </article>))}
+                    </div>
+                </section>
+            </div>
+        );
     }
 
     function RevokePopup({sha}: {sha: string}) {
         const [processError, setError] = useState("");
         const [revoking, setRevoking] = useState(false);
-        return <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"><section className="w-full max-w-md rounded-2xl border border-primary/20 bg-background p-6 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="revoke-title"><p className="mb-1 text-xs font-semibold uppercase tracking-[0.14em] text-primary">Revoke modification</p><h2 id="revoke-title" className="mb-2 text-xl">Undo this commit?</h2><p className="mb-4 text-sm opacity-65">A revert commit will be created on the active branch. The current editor content may change.</p>{processError && <p role="alert" className="mt-3 rounded-lg border border-red-600/30 bg-red-600/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{processError}</p>}<div className="mt-5 flex justify-end gap-2"><button type="button" className="button-weak" disabled={revoking} onClick={() => setRevokeSha("")}>Cancel</button><button type="button" className="button-strong" disabled={revoking} onClick={revoke}>{revoking ? "Revoking…" : "Revoke commit"}</button></div></section></div>;
+        return (
+            <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+                <section className="w-full max-w-md rounded-2xl border border-primary/20 bg-background p-6 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="revoke-title">
+                    <p className="mb-1 text-xs font-semibold uppercase tracking-[0.14em] text-primary">Revoke modification</p>
+                    <h2 id="revoke-title" className="mb-2 text-xl">Undo this commit?</h2>
+                    <p className="mb-4 text-sm opacity-65">A revert commit will be created on the active branch. The current editor content may change.</p>
+                    {processError && <p role="alert" className="mt-3 rounded-lg border border-red-600/30 bg-red-600/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{processError}</p>}
+                    <div className="mt-5 flex justify-end gap-2">
+                        <button type="button" className="button-weak" disabled={revoking}
+                                onClick={() => setRevokeSha("")}>Cancel</button>
+                        <button type="button" className="button-strong" disabled={revoking} onClick={revoke}>
+                            {revoking ? "Revoking…" : "Revoke commit"}
+                        </button>
+                    </div>
+                </section>
+            </div>
+        );
 
         async function revoke() {
             setRevoking(true); setError("");
