@@ -18,10 +18,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className="h-full antialiased"
     >
       <body className="min-h-full">
-        <nav className="block fixed inset-x-0 top-0 z-50 h-auto p-2 bg-emph-bg border-b border-primary/20 shadow-sm">
-            <div className="flex items-center justify-between">
-                <Link href="/" className="block font-bold text-primary">Wrold</Link>
-                <ul className="flex items-center gap-1 navbox">
+        <nav className="fixed inset-x-0 top-0 z-50 border-b border-foreground/10 bg-background/90 px-4 py-2 backdrop-blur">
+            <div className="mx-auto flex max-w-7xl items-center justify-between">
+                <Link href="/" className="block font-semibold tracking-tight text-foreground">Wrold</Link>
+                <ul className="flex items-center gap-2">
                     <li><Link href="/docs">Docs</Link></li>
                     <Suspense fallback={<li><Loading height={24} width={24} /></li>}>
                         <DashboardOrLogin />
