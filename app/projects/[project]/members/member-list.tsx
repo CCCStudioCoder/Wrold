@@ -58,7 +58,7 @@ export default function MemberList({members, canManage, projectId}: {
             {status && <p role="status" className="mt-4 rounded-xl border border-primary/20 bg-emph-bg/40 px-4 py-3 text-sm">{status}</p>}
 
             {deleteTarget && (
-                <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+                <div className="fixed inset-0 z-[70] flex items-center justify-center bg-foreground/15 p-4 backdrop-blur-sm">
                     <section role="dialog" aria-modal="true" aria-labelledby="delete-member-title" className="w-full max-w-md rounded-2xl border border-primary/20 bg-background p-6 shadow-2xl">
                         <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-red-600">Remove access</p>
                         <h2 id="delete-member-title" className="mb-2 text-xl">Delete {deleteTarget.pseudo}?</h2>
@@ -73,7 +73,7 @@ export default function MemberList({members, canManage, projectId}: {
             )}
 
             {warnTarget && (
-                <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+                <div className="fixed inset-0 z-[70] flex items-center justify-center bg-foreground/15 p-4 backdrop-blur-sm">
                     <section role="dialog" aria-modal="true" aria-labelledby="warn-member-title" className="w-full max-w-md rounded-2xl border border-primary/20 bg-background p-6 shadow-2xl">
                         <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-primary">Member notice</p>
                         <h2 id="warn-member-title" className="mb-2 text-xl">Warn {warnTarget.pseudo}</h2>

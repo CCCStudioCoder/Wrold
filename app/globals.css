@@ -11,11 +11,11 @@
 
 @layer theme {
   :root {
-    --background: #fafbfa;
-    --emph-bg: #f1f4f1;
-    --foreground: #18211b;
-    --emphasis: oklch(52% 0.13 151);
-    --emphasis-soft: #e7efe9;
+    --background: #f7f8f7;
+    --emph-bg: #f0f2f0;
+    --foreground: #505750;
+    --emphasis: oklch(56% 0.08 151);
+    --emphasis-soft: #e5ebe6;
 
     --font-size-small: 12px;
     --padding-small: 8px;
@@ -27,11 +27,11 @@
 
   @media (prefers-color-scheme: dark) {
     :root {
-      --background: #101311;
-      --emph-bg: #191e1a;
-      --foreground: #e8eee9;
-      --emphasis: oklch(72% 0.13 151);
-      --emphasis-soft: #242d26;
+      --background: #171917;
+      --emph-bg: #202220;
+      --foreground: #d6dad7;
+      --emphasis: oklch(68% 0.08 151);
+      --emphasis-soft: #303531;
     }
 
     body {
@@ -119,15 +119,9 @@
   button {
     cursor: pointer;
     transition: background-color 150ms ease, border-color 150ms ease,
-      color 150ms ease, opacity 150ms ease, transform 150ms ease;
+      color 150ms ease, opacity 150ms ease;
   }
 
-  button:active,
-  nav a:active,
-  a.button-strong:active,
-  a.button-weak:active {
-    transform: translateY(1px);
-  }
 
   input[type="text"],
   input[type="password"] {
@@ -148,7 +142,7 @@
 
 @theme {
   --button-type-bg-strong: var(--emphasis);
-  --button-type-font-strong: white;
+  --button-type-font-strong: var(--background);
   --button-type-bg-weak: var(--background);
   --button-type-font-weak: var(--foreground);
 }
@@ -167,11 +161,11 @@
 
 @utility button-* {
   &:hover {
-    filter: brightness(0.94);
+    filter: none;
   }
 
   &:active {
-    filter: brightness(0.9);
+    filter: none;
   }
 
   &:focus-visible {
@@ -181,6 +175,54 @@
 }
 
 @layer custom {
+  .button-strong,
+  .button-weak,
+  a.button-strong,
+  a.button-weak {
+    transition: background-color 160ms ease-out,
+      border-color 160ms ease-out,
+      color 160ms ease-out,
+      opacity 160ms ease-out;
+  }
+
+  .button-weak:hover,
+  a.button-weak:hover {
+    background-color: var(--emphasis-soft);
+  }
+
+  .button-strong:hover,
+  a.button-strong:hover {
+    background-color: color-mix(in srgb, var(--emphasis) 82%, var(--foreground));
+  }
+
+  .rounded-3xl {
+    border-radius: 1rem !important;
+  }
+
+  .rounded-2xl {
+    border-radius: 0.75rem !important;
+  }
+
+  .shadow-sm,
+  .shadow-xl,
+  .shadow-2xl {
+    box-shadow: none !important;
+  }
+
+  @media (hover: hover) {
+    a,
+    button,
+    [role="button"] {
+      transition-duration: 120ms;
+      transition-timing-function: ease-out;
+    }
+
+    [class*="rounded-"][class*="border-"]:hover {
+      transition-duration: 120ms;
+      transition-timing-function: ease-out;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     a,
     button,

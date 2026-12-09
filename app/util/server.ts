@@ -15,6 +15,7 @@ import {db} from "@/app/db";
 import {inviteTokenTable, projectTable, userTable} from "@/app/db/schema";
 import {and, eq, inArray, or, sql} from "drizzle-orm";
 import {cookies, headers} from "next/headers";
+import HttpStatusCode from "@/app/util/status-code";
 import {hash, verify} from "argon2";
 import github, {createBranchIfNotExists, resourceJSON} from "@/app/util/github";
 import {checkExpire, createSession} from "@/app/util/session";
@@ -579,6 +580,9 @@ export async function getGitHubContent(input: {
         }
         return {readonly: !canManage, source, target};
     } catch (error) {
+        if (error && typeof error === "object" && "status" in error && error.status === HttpStatusCode.NOT_FOUND) {
+            return {error: "Translation content not found."};
+        }
         return apiError(error);
     }
 }

@@ -5,6 +5,7 @@ import {SearchParams} from "@/app/projects/[project]/page";
 import {getProjectMembers, projectMetadata} from "@/app/util/server";
 import {Loading} from "@/app/util/components";
 import MemberList from "./member-list";
+import {notFound} from "next/navigation";
 
 export async function generateMetadata(slug: SearchParams): Promise<Metadata> {
     const metadata = await projectMetadata(slug);
@@ -24,10 +25,13 @@ export default function ProjectMembersPage(slug: SearchParams) {
         const {params} = slug;
     const {project: projectId} = await params;
     const id = Number(projectId);
-    if (!Number.isSafeInteger(id) || id < 1) return <div role="alert" className="rounded-2xl border border-red-600/30 bg-red-600/10 p-6 text-sm font-medium text-red-700 dark:text-red-300">Project not found.</div>;
+    if (!Number.isSafeInteger(id) || id < 1) notFound();
 
     const result = await getProjectMembers(id);
-    if ("error" in result) return <div role="alert" className="rounded-2xl border border-red-600/30 bg-red-600/10 p-6 text-sm font-medium text-red-700 dark:text-red-300">{result.error}</div>;
+    if ("error" in result) {
+        if (result.error === "Project not found") notFound();
+        return <div role="alert" className="rounded-2xl border border-red-600/30 bg-red-600/10 p-6 text-sm font-medium text-red-700 dark:text-red-300">{result.error}</div>;
+    }
 
     return (
         <>

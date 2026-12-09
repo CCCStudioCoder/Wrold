@@ -97,7 +97,7 @@ export function EditorCapsule(
                     {project.translationNames.length ? (
                         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                             {project.translationNames.map((tr, i) => (
-                                <Link key={tr} href={`/projects/${id}/${locale}/${tr}`} className="group rounded-2xl border border-primary/20 bg-emph-bg/35 p-5 text-foreground shadow-sm transition hover:-translate-y-0.5 hover:border-primary/50">
+                                <Link key={tr} href={`/projects/${id}/${locale}/${tr}`} className="group rounded-xl border border-primary/15 bg-emph-bg/35 p-5 text-foreground transition hover:border-primary/35">
                                     <span className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-primary-soft text-sm font-bold text-primary">{String(i + 1).padStart(2, "0")}</span>
                                     <p className="mb-1 font-semibold">{tr}</p><p className="mb-0 text-xs opacity-55">{isSrc ? project.translationSources[i] : project.translationTargets[i]}</p>
                                     <span className="mt-4 block text-sm font-semibold text-primary opacity-0 transition group-hover:opacity-100">Browse →</span>

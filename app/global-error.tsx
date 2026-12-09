@@ -9,7 +9,7 @@ export default function GlobalError({error, reset}: {error: Error & {digest?: st
                         <p className="mb-2 text-sm font-semibold uppercase tracking-[0.16em] text-red-700">Error</p>
                         <h1 className="mb-3 text-3xl font-bold">Something went wrong</h1>
                         <p className="mb-6 opacity-70">{error.message || "An unexpected error occurred."}</p>
-                        <button type="button" className="rounded-xl border-2 border-green-700 bg-green-700 px-4 py-2 font-semibold text-white" onClick={reset}>Try again</button>
+                        <button type="button" className="rounded-xl border border-primary bg-primary px-4 py-2 font-medium text-background" onClick={reset}>Try again</button>
                     </section>
                 </main>
             </body>

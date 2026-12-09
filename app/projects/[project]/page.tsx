@@ -4,7 +4,7 @@ import {EditorToolbox, Loading} from "@/app/util/components";
 import {languageText} from "@/app/util/i18n";
 import {Metadata} from "next";
 import {fromUser, projectMetadata} from "@/app/util/server";
-import NotFound from "@/app/not-found";
+import {notFound} from "next/navigation";
 
 type ProjectSlug = {project: string};
 export type SearchParams<T = Record<string, never>> = {
@@ -26,10 +26,13 @@ export default function ProjectPage(slug: SearchParams) {
         const { project: strId } = await slug.params;
         const id = Number(strId);
 
-        if(Number.isNaN(id)) return <NotFound />;
+        if(!Number.isSafeInteger(id) || id < 1) notFound();
 
         const req = await fromUser(id);
-        if("error" in req) return <div role="alert" className="rounded-2xl border border-red-600/30 bg-red-600/10 p-6 text-sm font-medium text-red-700 dark:text-red-300">{req.error}</div>;
+        if("error" in req) {
+            if (req.error === "Project not found") notFound();
+            return <div role="alert" className="rounded-2xl border border-red-600/30 bg-red-600/10 p-6 text-sm font-medium text-red-700 dark:text-red-300">{req.error}</div>;
+        }
 
         const project = req;
         const locales = [project.defaultLanguage, ...project.locales.filter(locale => locale !== project.defaultLanguage)];
@@ -64,10 +67,10 @@ export default function ProjectPage(slug: SearchParams) {
                                 <Link
                                     key={locale}
                                     href={`/projects/${project.id}/${locale}`}
-                                    className="group rounded-2xl border border-primary/20 bg-emph-bg/35 p-5 text-foreground shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:bg-emph-bg/60"
+                                    className="group rounded-xl border border-primary/15 bg-emph-bg/35 p-5 text-foreground transition duration-200 hover:border-primary/35 hover:bg-emph-bg/50"
                                 >
                                     <div className="mb-4 flex items-start justify-between gap-3">
-                                        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-sm font-bold uppercase text-white">{locale.slice(0, 2)}</span>
+                                        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-sm font-bold uppercase text-background">{locale.slice(0, 2)}</span>
                                         {isSource && <span className="rounded-full bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary">Source</span>}
                                     </div>
                                     <p className="mb-1 text-base font-semibold">{languageText(locale)}</p>

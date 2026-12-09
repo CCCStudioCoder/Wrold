@@ -340,7 +340,7 @@ function DeleteSettings({projectId, deletePopup, setDeletePopup, setStatus, rout
             <p className="text-sm opacity-70">Deleting this project permanently removes it.</p>
             <button type="button" className="button-weak border-red-600 text-red-600" onClick={() => setDeletePopup(true)}>Delete project</button>
             {deletePopup && (
-                <div className="fixed inset-0 z-70 flex items-center justify-center bg-black/50 p-4">
+                <div className="fixed inset-0 z-70 flex items-center justify-center bg-foreground/15 p-4">
                     <div className="w-full max-w-md rounded-2xl border border-primary/20 bg-background p-6 shadow-xl">
                         <h2 className="mb-3 text-xl">Delete project</h2>
                         <p className="text-sm opacity-75">Enter your password to confirm permanent deletion.</p>
