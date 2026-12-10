@@ -50,31 +50,21 @@
   }
 
   main {
-    width: 100%;
+    width: calc(100% - 2rem);
     max-width: 80rem;
     min-height: calc(100vh - 4rem);
     margin-inline: auto;
-    padding: 5.5rem 1rem 3rem;
+    padding: 5.5rem 0 3rem;
   }
 
   main main {
+    width: auto;
     max-width: none;
     min-height: auto;
     margin: 0;
     padding: 0;
   }
 
-  @media (min-width: 640px) {
-    main {
-      padding-inline: 1.5rem;
-    }
-  }
-
-  @media (min-width: 1024px) {
-    main {
-      padding-inline: 2rem;
-    }
-  }
 
   a {
     text-decoration: none;

@@ -8,7 +8,7 @@ import {getTranslationFileHistory, revokeTranslationModification, saveTranslatio
 type Entry = [string, string];
 
 export function Editor({content, src, project, path, readonly = false}: {content: string; src: string; project: Project; path: string[]; readonly?: boolean}) {
-    const isSrc = content === src;
+    const isSrc = project.defaultLanguage === path[0];
     const parsed = useMemo(() => {
         try {
             const value = JSON.parse(content);
@@ -52,11 +52,13 @@ export function Editor({content, src, project, path, readonly = false}: {content
             {revokeSha && <RevokePopup sha={revokeSha} />}
             <aside className="rounded-2xl border border-primary/15 bg-emph-bg/30 p-3">
                 <p className="mb-3 px-2 text-xs font-semibold uppercase tracking-[0.14em] opacity-55">
-                    {parsed.isMarkdown ? "Document" : `${entries.length} strings`}
+                    {parsed.isMarkdown ? (!isSrc ? "Source document" : "Document") : `${entries.length} strings`}
                 </p>
-                {!parsed.isMarkdown && <div className="max-h-[28rem] space-y-1 overflow-y-auto">
-                    {entries.map(([key], index) => <button key={`${key}-${index}`} type="button" onClick={() => document.getElementById(`string-${index}`)?.scrollIntoView({behavior: "smooth", block: "center"})} className="w-full truncate rounded-lg px-2 py-2 text-left text-xs opacity-70 hover:bg-primary-soft hover:opacity-100">{key || `String ${index + 1}`}</button>)}
-                </div>}
+                {parsed.isMarkdown
+                    ? !isSrc && <pre className="max-h-[28rem] overflow-y-auto whitespace-pre-wrap break-words px-2 text-xs leading-5 opacity-70">{src}</pre>
+                    : <div className="max-h-[28rem] space-y-1 overflow-y-auto">
+                        {entries.map(([key], index) => <button key={`${key}-${index}`} type="button" onClick={() => document.getElementById(`string-${index}`)?.scrollIntoView({behavior: "smooth", block: "center"})} className="w-full truncate rounded-lg px-2 py-2 text-left text-xs opacity-70 hover:bg-primary-soft hover:opacity-100">{key || `String ${index + 1}`}</button>)}
+                    </div>}
             </aside>
 
             <section className="min-w-0">

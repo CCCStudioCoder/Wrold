@@ -570,7 +570,7 @@ export async function getGitHubContent(input: {
 
         let target: string[] | string | undefined;
         if (!isSource) {
-            const targetRoute = [targetPath, input.locale, input.subpath].filter(Boolean).join("/").replace(/\/+$/, "");
+            const targetRoute = [targetPath, input.subpath].filter(Boolean).join("/").replace(/\/+$/, "");
             const {data: targetContent} = await octokit.rest.repos.getContent({
                 owner: project.targetOwner, repo: project.targetRepo, path: targetRoute,
             });

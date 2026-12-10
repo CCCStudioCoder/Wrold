@@ -32,7 +32,7 @@ export default function EditorPage(slug: SearchParams<PathAndLocaleSlug>) {
         }
 
         const contentResult = path
-            ? await getGitHubContent({project: Number(id), path: path[0], subpath: locale + path.slice(1).join("/"), locale})
+            ? await getGitHubContent({project: Number(id), path: path[0], subpath: [locale, ...path.slice(1)].join("/"), locale})
             : undefined;
         if (contentResult && "error" in contentResult) {
             if (contentResult.error === "Translation content not found." || contentResult.error === "Translation not found.") notFound();
