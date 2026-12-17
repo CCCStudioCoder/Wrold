@@ -1043,17 +1043,32 @@ export async function updateSession(recreate: boolean): Promise<EmptyApiResponse
 
 export async function installGitHubApp(installationId: number): Promise<ApiResponse<{redirect: string}>> {
     try {
+        if (!Number.isSafeInteger(installationId) || installationId <= 0) {
+            return {error: "Invalid GitHub installation"};
+        }
         const currentUser = await sessionUser();
         if ("error" in currentUser) return currentUser;
-        const octokit = await github.getInstallationOctokit(installationId);
-        const user = await octokit.rest.users.getAuthenticated().then(result => result.data);
-        const trustedId = await octokit.rest.apps.getUserInstallation({username: user.login})
-            .then(result => result.data.id);
-        if (trustedId !== installationId) return {error: "Invalid GitHub installation"};
+        let installation;
+        try {
+            installation = await github.octokit.rest.apps.getInstallation({installation_id: installationId})
+                .then(result => result.data);
+        } catch (error) {
+            const status = typeof error === "object" && error !== null && "status" in error
+                ? error.status
+                : undefined;
+            if (status === 404) {
+                return {error: "GitHub could not find this installation for the configured App. Check GITHUB_APP_ID and GITHUB_APP_KEY."};
+            }
+            throw error;
+        }
+        const account = installation.account;
+        if (!account || !("login" in account) || !account.login) {
+            return {error: "Invalid GitHub installation"};
+        }
 
         await db.update(userTable).set({
             githubAppId: installationId,
-            githubAccount: user.login,
+            githubAccount: account.login,
         }).where(eq(userTable.id, currentUser.id));
         return {redirect: "/dashboard"};
     } catch (error) {
